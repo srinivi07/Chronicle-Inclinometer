@@ -204,7 +204,7 @@
               <span class="pause-icon" aria-hidden="true">Ⅱ</span> Pause
             </button>
           </div>
-          <p class="gameplay-intro" id="gameplay-message" aria-live="polite">Select a marked path segment to read its incline; move the plumb-bob to adjust the vertical reference.</p>
+          <p class="gameplay-intro" id="gameplay-message" aria-live="polite">Choose the highlighted connected passage and travel to the next junction. Move the plumb-bob to monitor balance and inclination.</p>
           <div class="plumb-bob-hud" role="group" aria-label="Plumb-bob and inclinometer controls">
             <div class="plumb-bob-readout">
               <span class="plumb-bob-mark" aria-hidden="true">♢</span>
@@ -262,6 +262,49 @@
               <span>Distribution<strong id="balance-distribution">Centered</strong></span>
             </div>
           </div>
+          <div class="route-hud" role="group" aria-label="Mountain route navigation">
+            <div class="route-overview">
+              <div class="route-current">
+                <span class="route-label">Trail passage</span>
+                <strong id="route-current-segment">First ledge</strong>
+                <span id="route-current-type">level · 0°</span>
+              </div>
+              <p id="route-status" aria-live="polite" aria-atomic="true">Choose the highlighted passage, then travel along it.</p>
+            </div>
+            <div class="route-progress-block">
+              <div class="route-progress-heading">
+                <span>Mountain route</span>
+                <strong id="route-progress-percent">0%</strong>
+              </div>
+              <div
+                class="route-progress-meter"
+                id="route-progress-meter"
+                role="meter"
+                aria-label="Route progress from starting ledge to destination"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="0"
+                aria-valuetext="0% of the mountain route"
+              >
+                <span class="route-progress-track"></span>
+                <span class="route-progress-fill" id="route-progress-fill"></span>
+                <span class="route-progress-marker" id="route-progress-marker"></span>
+              </div>
+              <div class="route-progress-ends">
+                <span>Start</span>
+                <span id="route-progress-copy">0 of 7 passages</span>
+                <span>Destination</span>
+              </div>
+            </div>
+            <div class="route-controls">
+              <div class="route-options" id="route-options" role="group" aria-label="Connected pathway choices"></div>
+              <div class="route-buttons">
+                <button class="route-travel-button" id="route-travel" type="button" data-action="travel-route">Travel First ledge</button>
+                <button class="route-restart-button" id="route-restart" type="button" data-action="restart-route">Restart route</button>
+              </div>
+            </div>
+            <p class="route-complete" id="route-complete" hidden>Destination reached. Restart the route to travel it again.</p>
+          </div>
           <div class="game-frame">
             <div class="frame-rule" aria-hidden="true"></div>
             <div class="canvas-wrap">
@@ -270,7 +313,7 @@
                 role="application"
                 tabindex="0"
                 aria-keyshortcuts="Space Enter ArrowLeft ArrowRight ArrowUp ArrowDown"
-                aria-label="Interactive parchment folio. Select a marked path segment to measure its incline, or move the plumb-bob to adjust the reference. Focus the canvas and press Space, then use arrow keys to move the plumb-bob."
+                aria-label="Interactive parchment folio. Select a highlighted connected trail passage or move the plumb-bob to adjust its reference. Use the route controls to travel."
               >
                 Your browser does not support the HTML canvas. Please use a modern browser.
               </canvas>

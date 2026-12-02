@@ -19,7 +19,7 @@
 }
 
 body {
-  min-width: 320px;
+  min-width: 0;
   min-height: 100vh;
   margin: 0;
   color: var(--ink);
@@ -1015,6 +1015,264 @@ h1 {
   white-space: nowrap;
 }
 
+.route-hud {
+  margin: -5px 0 16px;
+  padding: 9px 12px;
+  display: grid;
+  grid-template-columns: minmax(160px, 0.9fr) minmax(180px, 1fr) minmax(250px, 1.45fr);
+  align-items: center;
+  gap: 9px 16px;
+  border: 1px solid rgb(128 94 52 / 36%);
+  background:
+    repeating-linear-gradient(0deg, transparent 0 6px, rgb(99 73 38 / 2%) 7px 8px),
+    rgb(247 240 223 / 66%);
+}
+
+.route-current {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 1px 8px;
+}
+
+.route-label,
+.route-progress-heading span {
+  color: var(--burgundy);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+#route-current-segment {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#route-current-type {
+  grid-column: 2;
+  color: var(--ink-soft);
+  font-size: 10px;
+  text-transform: capitalize;
+}
+
+#route-status {
+  margin: 3px 0 0;
+  color: var(--burgundy);
+  font-size: 12px;
+  line-height: 1.15;
+}
+
+.route-progress-block {
+  min-width: 0;
+}
+
+.route-progress-heading,
+.route-progress-ends {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.route-progress-heading strong {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.route-progress-meter {
+  position: relative;
+  height: 15px;
+  margin: 3px 0 1px;
+  display: flex;
+  align-items: center;
+}
+
+.route-progress-track,
+.route-progress-fill {
+  position: absolute;
+  left: 0;
+  height: 3px;
+  border: 1px solid rgb(139 103 53 / 55%);
+}
+
+.route-progress-track {
+  right: 0;
+  background: rgb(168 132 72 / 12%);
+}
+
+.route-progress-fill {
+  width: 0;
+  border-color: var(--gold);
+  background: var(--gold);
+  transition: width 180ms ease-out;
+}
+
+.route-progress-marker {
+  position: absolute;
+  left: 0;
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--burgundy);
+  border-radius: 50%;
+  background: var(--paper-light);
+  box-shadow: 0 0 0 2px rgb(112 47 57 / 12%);
+  transform: translateX(-50%);
+  transition: left 180ms ease-out;
+}
+
+.route-progress-ends {
+  color: var(--ink-soft);
+  font-size: 9px;
+}
+
+#route-progress-copy {
+  color: var(--burgundy);
+}
+
+.route-controls {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.route-options {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.route-choice {
+  min-width: 0;
+  padding: 4px 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid rgb(168 132 72 / 45%);
+  color: var(--ink);
+  background: rgb(255 250 235 / 68%);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.route-choice:hover,
+.route-choice:focus-visible,
+.route-choice[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: rgb(193 165 111 / 16%);
+  box-shadow: inset 0 0 0 1px rgb(168 132 72 / 12%);
+}
+
+.route-choice:disabled {
+  cursor: default;
+  opacity: 0.62;
+}
+
+.route-choice-mark {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+  color: var(--burgundy);
+  font-size: 11px;
+}
+
+.route-choice-copy {
+  min-width: 0;
+  display: grid;
+  line-height: 1.05;
+}
+
+.route-choice-copy strong {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.route-choice-copy small {
+  color: var(--ink-soft);
+  font-size: 9px;
+  text-transform: capitalize;
+}
+
+.route-no-options {
+  color: var(--ink-soft);
+  font-size: 11px;
+}
+
+.route-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.route-travel-button,
+.route-restart-button {
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 1px solid var(--gold);
+  cursor: pointer;
+  font-family: "Crimson Pro", Georgia, serif;
+  font-size: 13px;
+  white-space: nowrap;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.route-travel-button {
+  color: var(--paper-light);
+  background: var(--burgundy);
+}
+
+.route-travel-button:hover,
+.route-travel-button:focus-visible {
+  border-color: var(--burgundy);
+  color: var(--burgundy);
+  background: transparent;
+}
+
+.route-restart-button {
+  color: var(--burgundy);
+  background: rgb(255 250 235 / 58%);
+}
+
+.route-restart-button:hover,
+.route-restart-button:focus-visible {
+  color: var(--paper-light);
+  background: var(--burgundy);
+}
+
+.route-travel-button:disabled,
+.route-restart-button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.route-complete {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-top: 6px;
+  border-top: 1px solid rgb(168 132 72 / 38%);
+  color: var(--burgundy);
+  font-family: "IM Fell English", Georgia, serif;
+  font-size: 14px;
+  text-align: center;
+}
+
+.route-complete[hidden] {
+  display: none;
+}
+
 .measurement-readout {
   min-width: 0;
   padding-left: 14px;
@@ -1345,6 +1603,14 @@ button:focus-visible {
   .level-card {
     min-height: 180px;
   }
+
+  .route-hud {
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 0.9fr);
+  }
+
+  .route-controls {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 620px) {
@@ -1509,6 +1775,31 @@ button:focus-visible {
     gap: 7px 12px;
     margin: -5px 0 13px;
     padding: 8px 10px;
+  }
+
+  .route-hud {
+    grid-template-columns: minmax(0, 1fr) minmax(130px, 0.9fr);
+    gap: 8px 12px;
+    margin: -5px 0 13px;
+    padding: 8px 10px;
+  }
+
+  .route-controls {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .route-options {
+    min-height: 32px;
+  }
+
+  .route-choice {
+    width: 100%;
+  }
+
+  .route-buttons {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .balance-state {

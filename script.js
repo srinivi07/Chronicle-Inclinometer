@@ -6,18 +6,76 @@ const GAME_CONFIG = Object.freeze({
   gravityQuarterTurns: 4,
 });
 
-const PATH_SEGMENTS = Object.freeze([
-  { id: "first-ledge", label: "First ledge", points: [{ x: 138, y: 420 }, { x: 282, y: 420 }] },
-  { id: "lower-ascent", label: "Lower ascent", points: [{ x: 282, y: 420 }, { x: 312, y: 370 }, { x: 364, y: 329 }] },
-  { id: "middle-traverse", label: "Middle traverse", points: [{ x: 364, y: 329 }, { x: 494, y: 329 }] },
-  { id: "crooked-rise", label: "Crooked rise", points: [{ x: 494, y: 329 }, { x: 524, y: 281 }, { x: 578, y: 241 }] },
-  { id: "upper-descent", label: "Upper descent", points: [{ x: 578, y: 241 }, { x: 637, y: 254.5 }, { x: 696, y: 268 }] },
-  { id: "summit-ascent", label: "Summit ascent", points: [{ x: 696, y: 268 }, { x: 724, y: 194 }, { x: 779, y: 153 }] },
-  { id: "final-ledge", label: "Final ledge", points: [{ x: 779, y: 153 }, { x: 847, y: 153 }] },
+const PATH_SEGMENT_DEFINITIONS = Object.freeze([
+  {
+    id: "first-ledge",
+    label: "First ledge",
+    type: "level",
+    start: { x: 138, y: 420 },
+    geometry: [{ type: "line", end: { x: 282, y: 420 } }],
+  },
+  {
+    id: "lower-ascent",
+    label: "Lower ascent",
+    type: "uphill",
+    start: { x: 282, y: 420 },
+    geometry: [
+      { type: "cubic", control1: { x: 312, y: 420 }, control2: { x: 312, y: 392 }, end: { x: 312, y: 370 } },
+      { type: "line", end: { x: 312, y: 357 } },
+      { type: "cubic", control1: { x: 312, y: 331 }, control2: { x: 340, y: 329 }, end: { x: 364, y: 329 } },
+    ],
+  },
+  {
+    id: "middle-traverse",
+    label: "Middle traverse",
+    type: "level",
+    start: { x: 364, y: 329 },
+    geometry: [{ type: "line", end: { x: 494, y: 329 } }],
+  },
+  {
+    id: "crooked-rise",
+    label: "Crooked rise",
+    type: "uphill",
+    start: { x: 494, y: 329 },
+    geometry: [
+      { type: "cubic", control1: { x: 529, y: 329 }, control2: { x: 524, y: 301 }, end: { x: 524, y: 281 } },
+      { type: "line", end: { x: 524, y: 269 } },
+      { type: "cubic", control1: { x: 524, y: 244 }, control2: { x: 552, y: 241 }, end: { x: 578, y: 241 } },
+    ],
+  },
+  {
+    id: "upper-descent",
+    label: "Upper descent",
+    type: "downhill",
+    start: { x: 578, y: 241 },
+    geometry: [
+      { type: "cubic", control1: { x: 616, y: 241 }, control2: { x: 650, y: 268 }, end: { x: 696, y: 268 } },
+    ],
+  },
+  {
+    id: "summit-ascent",
+    label: "Summit ascent",
+    type: "uphill",
+    start: { x: 696, y: 268 },
+    geometry: [
+      { type: "cubic", control1: { x: 728, y: 268 }, control2: { x: 724, y: 213 }, end: { x: 724, y: 194 } },
+      { type: "line", end: { x: 724, y: 182 } },
+      { type: "cubic", control1: { x: 724, y: 157 }, control2: { x: 752, y: 153 }, end: { x: 779, y: 153 } },
+    ],
+  },
+  {
+    id: "final-ledge",
+    label: "Final ledge",
+    type: "level",
+    start: { x: 779, y: 153 },
+    geometry: [{ type: "line", end: { x: 847, y: 153 } }],
+  },
 ]);
 
-const INITIAL_PATH_SEGMENT = 3;
 const PATH_HIT_RADIUS = 42;
+const PATH_CURVE_SAMPLES = 16;
+const ROUTE_SPEED = 185;
+const ROUTE_NODE_TOLERANCE = 0.01;
 const NEEDLE_TRANSITION_MS = 260;
 const LEVEL_ANGLE_TOLERANCE = 5;
 const BALANCE_THRESHOLDS = Object.freeze({
@@ -40,9 +98,193 @@ function clampValue(value, minimum, maximum) {
   return Math.min(maximum, Math.max(minimum, value));
 }
 
+function pointsMatch(first, second) {
+  return Math.hypot(first.x - second.x, first.y - second.y) <= ROUTE_NODE_TOLERANCE;
+}
+
+function createPathSegments(definitions = PATH_SEGMENT_DEFINITIONS) {
+  const sampled = definitions.map((definition) => {
+    const points = [{ ...definition.start }];
+    let current = { ...definition.start };
+
+    for (const command of definition.geometry) {
+      if (command.type === "line") {
+        current = { ...command.end };
+        points.push(current);
+        continue;
+      }
+
+      for (let step = 1; step <= PATH_CURVE_SAMPLES; step += 1) {
+        const progress = step / PATH_CURVE_SAMPLES;
+        const inverse = 1 - progress;
+        points.push({
+          x: inverse ** 3 * current.x
+            + 3 * inverse ** 2 * progress * command.control1.x
+            + 3 * inverse * progress ** 2 * command.control2.x
+            + progress ** 3 * command.end.x,
+          y: inverse ** 3 * current.y
+            + 3 * inverse ** 2 * progress * command.control1.y
+            + 3 * inverse * progress ** 2 * command.control2.y
+            + progress ** 3 * command.end.y,
+        });
+      }
+      current = { ...command.end };
+    }
+
+    const cumulativeLengths = [0];
+    let length = 0;
+    for (let index = 1; index < points.length; index += 1) {
+      length += Math.hypot(
+        points[index].x - points[index - 1].x,
+        points[index].y - points[index - 1].y
+      );
+      cumulativeLengths.push(length);
+    }
+    const start = points[0];
+    const end = points[points.length - 1];
+    const angle = clampValue(
+      Math.atan2(start.y - end.y, end.x - start.x) * (180 / Math.PI),
+      -90,
+      90
+    );
+
+    return {
+      id: definition.id,
+      label: definition.label,
+      type: definition.type,
+      start: { ...start },
+      end: { ...end },
+      points,
+      cumulativeLengths,
+      length,
+      angle,
+      curved: definition.geometry.some((command) => command.type === "cubic"),
+    };
+  });
+
+  return sampled.map((segment) => ({
+    ...segment,
+    previousSegmentIds: sampled
+      .filter((other) => other.id !== segment.id && pointsMatch(other.end, segment.start))
+      .map((other) => other.id),
+    nextSegmentIds: sampled
+      .filter((other) => other.id !== segment.id && pointsMatch(segment.end, other.start))
+      .map((other) => other.id),
+    active: false,
+    selected: false,
+    available: false,
+    completed: false,
+  }));
+}
+
+function getPointOnPathSegment(segment, progress) {
+  if (progress <= 0) return { ...segment.start };
+  if (progress >= 1) return { ...segment.end };
+
+  const targetDistance = segment.length * progress;
+  for (let index = 1; index < segment.cumulativeLengths.length; index += 1) {
+    if (segment.cumulativeLengths[index] < targetDistance) continue;
+
+    const previousDistance = segment.cumulativeLengths[index - 1];
+    const sectionLength = segment.cumulativeLengths[index] - previousDistance;
+    const sectionProgress = sectionLength === 0
+      ? 0
+      : (targetDistance - previousDistance) / sectionLength;
+    const start = segment.points[index - 1];
+    const end = segment.points[index];
+    return {
+      x: start.x + (end.x - start.x) * sectionProgress,
+      y: start.y + (end.y - start.y) * sectionProgress,
+    };
+  }
+
+  return { ...segment.end };
+}
+
+function getAvailableRouteSegments(route) {
+  return route.segments.filter((segment) =>
+    !route.completedSegmentIds.includes(segment.id)
+    && pointsMatch(segment.start, route.nodePosition)
+  );
+}
+
+function refreshRouteSegmentStates(route) {
+  const availableIds = new Set(getAvailableRouteSegments(route).map((segment) => segment.id));
+  for (const segment of route.segments) {
+    segment.active = segment.id === route.activeSegmentId;
+    segment.selected = segment.id === route.selectedSegmentId;
+    segment.available = availableIds.has(segment.id);
+    segment.completed = route.completedSegmentIds.includes(segment.id);
+  }
+}
+
+function updateRouteProgress(route) {
+  const completedDistance = route.completedSegmentIds.reduce((total, id) => {
+    const segment = route.segments.find((candidate) => candidate.id === id);
+    return total + (segment ? segment.length : 0);
+  }, 0);
+  const activeSegment = route.segments.find((segment) => segment.id === route.activeSegmentId);
+  const traversedDistance = completedDistance
+    + (activeSegment ? activeSegment.length * route.segmentProgress : 0);
+  route.progress = route.totalLength > 0
+    ? clampValue(traversedDistance / route.totalLength, 0, 1)
+    : 0;
+}
+
+function createRouteState(segments) {
+  const startSegment = segments.find((segment) => segment.previousSegmentIds.length === 0);
+  const destinationSegment = segments.find((segment) => segment.nextSegmentIds.length === 0);
+  if (!startSegment || !destinationSegment) {
+    throw new Error("The mountain route needs a connected start and destination.");
+  }
+  if (new Set(segments.map((segment) => segment.id)).size !== segments.length) {
+    throw new Error("Mountain route segment identifiers must be unique.");
+  }
+
+  const reachableIds = new Set();
+  const pendingSegments = [startSegment];
+  while (pendingSegments.length > 0) {
+    const segment = pendingSegments.pop();
+    if (reachableIds.has(segment.id)) continue;
+    reachableIds.add(segment.id);
+    pendingSegments.push(
+      ...segment.nextSegmentIds
+        .map((id) => segments.find((candidate) => candidate.id === id))
+        .filter(Boolean)
+    );
+  }
+  if (reachableIds.size !== segments.length) {
+    throw new Error("Every mountain route passage must connect to the starting trail.");
+  }
+
+  const startPoint = { ...startSegment.start };
+  const destinationPoint = { ...destinationSegment.end };
+  const route = {
+    segments,
+    startPoint,
+    destinationPoint,
+    playerPosition: { ...startPoint },
+    nodePosition: { ...startPoint },
+    currentSegmentId: null,
+    selectedSegmentId: startSegment.id,
+    activeSegmentId: null,
+    completedSegmentIds: [],
+    totalLength: segments.reduce((total, segment) => total + segment.length, 0),
+    progress: 0,
+    segmentProgress: 0,
+    movementDuration: 0,
+    movementElapsed: 0,
+    isMoving: false,
+    completed: false,
+    message: "Choose the highlighted passage, then travel along it.",
+  };
+  refreshRouteSegmentStates(route);
+  return route;
+}
+
 function createInclinometer() {
   return {
-    activeSegmentIndex: INITIAL_PATH_SEGMENT,
+    activeSegmentIndex: 0,
     hoveredSegmentIndex: -1,
     angle: 0,
     fromAngle: 0,
@@ -56,6 +298,7 @@ function createInclinometer() {
 }
 
 function getPathSegmentAngle(segment) {
+  if (Number.isFinite(segment.angle)) return segment.angle;
   const start = segment.points[0];
   const end = segment.points[segment.points.length - 1];
   return clampValue(
@@ -116,6 +359,26 @@ function findNearestPathSegment(point, segments) {
   });
 
   return nearest;
+}
+
+function findNearestNavigableSegment(point, route) {
+  const nearestAny = findNearestPathSegment(point, route.segments);
+  const nearestAnySegment = route.segments[nearestAny.index] ?? null;
+  const available = getAvailableRouteSegments(route);
+  const nearestAvailable = findNearestPathSegment(point, available);
+  const nearestAvailableSegment = available[nearestAvailable.index] ?? null;
+
+  if (
+    nearestAvailableSegment
+    && nearestAvailable.distance <= nearestAny.distance + ROUTE_NODE_TOLERANCE
+  ) {
+    return { segment: nearestAvailableSegment, distance: nearestAvailable.distance, available: true };
+  }
+  return {
+    segment: nearestAnySegment,
+    distance: nearestAny.distance,
+    available: Boolean(nearestAnySegment?.available),
+  };
 }
 
 function createBalancePhysics(environment) {
@@ -273,12 +536,13 @@ class GameState {
       height: 560,
       name: "The Mountain Pass",
       playableBounds: { left: 55, top: 140, right: 945, bottom: 490 },
-      pathSegments: PATH_SEGMENTS,
+      pathSegments: createPathSegments(),
     };
     this.plumbBob = createPlumbBob(this.environment);
     this.inclinometer = createInclinometer();
     this.balancePhysics = createBalancePhysics(this.environment);
-    this.playerPosition = { x: 0.15, y: 0.74 };
+    this.route = createRouteState(this.environment.pathSegments);
+    this.playerPosition = this.route.playerPosition;
     this.objectPositions = {
       start: { x: 0.12, y: 0.74 },
       destination: { x: 0.85, y: 0.27 },
@@ -299,6 +563,9 @@ class GameState {
     this.levelIndex = levelIndex;
     this.gameRunning = true;
     this.gamePaused = false;
+    this.environment.pathSegments = createPathSegments();
+    this.route = createRouteState(this.environment.pathSegments);
+    this.playerPosition = this.route.playerPosition;
     this.plumbBob = createPlumbBob(this.environment);
     this.plumbBob.active = true;
     this.inclinometer = createInclinometer();
@@ -318,7 +585,7 @@ class FolioRenderer {
     this.sceneHeight = environment.height;
   }
 
-  render(width, height, time = 0, plumbBob = null, inclinometer = null) {
+  render(width, height, time = 0, plumbBob = null, inclinometer = null, route = null) {
     const ctx = this.context;
     ctx.clearRect(0, 0, width, height);
     this.drawBackground(ctx, width, height);
@@ -332,12 +599,15 @@ class FolioRenderer {
     ctx.scale(scale, scale);
     this.drawTerrain(ctx);
     this.drawSwitchbackPath(ctx);
+    this.drawRouteNavigation(ctx, route);
     this.drawMeasuredPathSegment(ctx, inclinometer);
     this.drawStartingPlatform(ctx);
     this.drawDestinationPlatform(ctx);
+    this.drawRouteLandmarks(ctx, route);
     this.drawEnvironmentalDecorations(ctx);
     this.drawInclinometer(ctx, time, inclinometer);
     this.drawGameplayInterface(ctx);
+    this.drawRoutePlayer(ctx, route);
     if (plumbBob && plumbBob.visible) {
       this.drawRope(ctx, plumbBob);
       this.drawPlumbBob(ctx, plumbBob, time);
@@ -476,21 +746,16 @@ class FolioRenderer {
   }
 
   traceSwitchback(ctx) {
+    const segments = this.environment.pathSegments;
+    if (segments.length === 0) return;
+
     ctx.beginPath();
-    ctx.moveTo(138, 420);
-    ctx.lineTo(282, 420);
-    ctx.bezierCurveTo(316, 420, 312, 392, 312, 370);
-    ctx.lineTo(312, 357);
-    ctx.bezierCurveTo(312, 331, 340, 329, 364, 329);
-    ctx.lineTo(494, 329);
-    ctx.bezierCurveTo(529, 329, 524, 301, 524, 281);
-    ctx.lineTo(524, 269);
-    ctx.bezierCurveTo(524, 244, 552, 241, 578, 241);
-    ctx.bezierCurveTo(616, 241, 650, 268, 696, 268);
-    ctx.bezierCurveTo(728, 268, 724, 213, 724, 194);
-    ctx.lineTo(724, 182);
-    ctx.bezierCurveTo(724, 157, 752, 153, 779, 153);
-    ctx.lineTo(847, 153);
+    ctx.moveTo(segments[0].points[0].x, segments[0].points[0].y);
+    for (const segment of segments) {
+      for (const point of segment.points.slice(1)) {
+        ctx.lineTo(point.x, point.y);
+      }
+    }
   }
 
   drawSwitchbackPath(ctx) {
@@ -548,6 +813,79 @@ class FolioRenderer {
     ctx.restore();
   }
 
+  drawRouteNavigation(ctx, route) {
+    if (!route) return;
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (const segment of route.segments) {
+      if (segment.completed) {
+        this.traceRouteSegment(ctx, segment);
+        ctx.strokeStyle = "rgba(112, 47, 57, 0.34)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([2, 8]);
+        ctx.stroke();
+      } else if (segment.active) {
+        this.traceRouteSegment(ctx, segment);
+        ctx.shadowColor = "rgba(168, 132, 72, 0.62)";
+        ctx.shadowBlur = 10;
+        ctx.strokeStyle = "rgba(168, 132, 72, 0.95)";
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        this.drawRouteArrow(ctx, segment, 0.7);
+      } else if (segment.selected) {
+        this.traceRouteSegment(ctx, segment);
+        ctx.strokeStyle = "rgba(168, 132, 72, 0.92)";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        this.drawRouteArrow(ctx, segment, 0.68);
+      } else if (segment.available) {
+        this.traceRouteSegment(ctx, segment);
+        ctx.strokeStyle = "rgba(168, 132, 72, 0.74)";
+        ctx.lineWidth = 3;
+        ctx.setLineDash([7, 9]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        this.drawRouteArrow(ctx, segment, 0.68);
+      } else {
+        this.traceRouteSegment(ctx, segment);
+        ctx.strokeStyle = "rgba(56, 41, 31, 0.12)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  traceRouteSegment(ctx, segment) {
+    ctx.beginPath();
+    ctx.moveTo(segment.points[0].x, segment.points[0].y);
+    for (const point of segment.points.slice(1)) {
+      ctx.lineTo(point.x, point.y);
+    }
+  }
+
+  drawRouteArrow(ctx, segment, progress) {
+    const point = getPointOnPathSegment(segment, progress);
+    const nextPoint = getPointOnPathSegment(segment, Math.min(1, progress + 0.03));
+    const angle = Math.atan2(nextPoint.y - point.y, nextPoint.x - point.x);
+    ctx.save();
+    ctx.translate(point.x, point.y);
+    ctx.rotate(angle);
+    ctx.fillStyle = "#8b6a3e";
+    ctx.beginPath();
+    ctx.moveTo(7, 0);
+    ctx.lineTo(-4, -4);
+    ctx.lineTo(-2, 0);
+    ctx.lineTo(-4, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
   drawMeasuredPathSegment(ctx, inclinometer) {
     if (!inclinometer) return;
 
@@ -580,10 +918,7 @@ class FolioRenderer {
 
     const active = segments[inclinometer.activeSegmentIndex];
     if (active) {
-      const start = active.points[0];
-      const end = active.points[active.points.length - 1];
-      const x = (start.x + end.x) / 2;
-      const y = (start.y + end.y) / 2;
+      const { x, y } = getPointOnPathSegment(active, 0.5);
       ctx.fillStyle = "#f4e8ce";
       ctx.strokeStyle = "#8b6a3e";
       ctx.lineWidth = 1.5;
@@ -596,6 +931,66 @@ class FolioRenderer {
       ctx.arc(x, y, 1.5, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
+  }
+
+  drawRouteLandmarks(ctx, route) {
+    if (!route) return;
+
+    ctx.save();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#8b6a3e";
+    ctx.fillStyle = "#f4e8ce";
+    ctx.beginPath();
+    ctx.arc(route.startPoint.x, route.startPoint.y, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#702f39";
+    ctx.beginPath();
+    ctx.arc(route.startPoint.x, route.startPoint.y, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    const destination = route.destinationPoint;
+    ctx.strokeStyle = "#8b6a3e";
+    ctx.fillStyle = "#c1a56f";
+    ctx.beginPath();
+    for (let point = 0; point < 8; point += 1) {
+      const angle = -Math.PI / 2 + point * Math.PI / 4;
+      const radius = point % 2 === 0 ? 9 : 4;
+      const x = destination.x + Math.cos(angle) * radius;
+      const y = destination.y + Math.sin(angle) * radius;
+      if (point === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawRoutePlayer(ctx, route) {
+    if (!route) return;
+    const { x, y } = route.playerPosition;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = "rgba(56, 41, 31, 0.25)";
+    ctx.beginPath();
+    ctx.ellipse(0, 7, 8, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#702f39";
+    ctx.strokeStyle = "#8b6a3e";
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.arc(0, -4, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-5, 5);
+    ctx.quadraticCurveTo(-4, -1, 0, -1);
+    ctx.quadraticCurveTo(4, -1, 5, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -1196,6 +1591,7 @@ class Game {
     this.frameRequest = null;
     this.lastRenderTime = 0;
     this.activePointerId = null;
+    this.routeOptionSignature = "";
     this.resizeObserver = new ResizeObserver(() => this.resize());
 
     this.app.addEventListener("click", (event) => this.handleClick(event));
@@ -1209,6 +1605,7 @@ class Game {
     this.resizeObserver.observe(this.canvas);
     this.updatePreferenceControls();
     this.updateInclinometerReading();
+    this.updateRouteHUD();
     this.showScreen("menu", false);
     this.resize();
     this.scheduleFrame();
@@ -1265,8 +1662,13 @@ class Game {
 
   handleClick(event) {
     if (!(event.target instanceof Element)) return;
-    const control = event.target.closest("[data-action], [data-screen], [data-setting], [data-level]");
+    const control = event.target.closest("[data-action], [data-screen], [data-setting], [data-level], [data-route-segment]");
     if (!(control instanceof HTMLButtonElement) || !this.app.contains(control)) return;
+
+    if (control.dataset.routeSegment) {
+      this.selectRouteSegment(control.dataset.routeSegment);
+      return;
+    }
 
     if (control.dataset.screen) {
       this.showScreen(control.dataset.screen);
@@ -1285,6 +1687,10 @@ class Game {
       this.startLevel(this.state.levelIndex);
     } else if (control.dataset.action === "reset-measurement") {
       this.resetInclinometerToReference();
+    } else if (control.dataset.action === "travel-route") {
+      this.startRouteTravel();
+    } else if (control.dataset.action === "restart-route") {
+      this.restartRoute();
     } else if (control.dataset.setting) {
       this.toggleSetting(control.dataset.setting);
     } else if (control.dataset.level !== undefined) {
@@ -1342,11 +1748,11 @@ class Game {
     if (!point) return;
 
     if (!this.isPlumbBobHit(point)) {
-      const nearest = findNearestPathSegment(point, this.state.environment.pathSegments);
-      if (nearest.distance > PATH_HIT_RADIUS) return;
+      const nearest = findNearestNavigableSegment(point, this.state.route);
+      if (!nearest.segment || nearest.distance > PATH_HIT_RADIUS) return;
       event.preventDefault();
       this.canvas.focus({ preventScroll: true });
-      this.selectPathSegment(nearest.index);
+      this.selectRouteSegment(nearest.segment.id);
       this.requestRender();
       return;
     }
@@ -1392,8 +1798,13 @@ class Game {
     if (!point) return;
     const plumbBob = this.state.plumbBob;
     const isBobHovered = this.isPlumbBobHit(point);
-    const nearest = findNearestPathSegment(point, this.state.environment.pathSegments);
-    const hoveredSegmentIndex = isBobHovered || nearest.distance > PATH_HIT_RADIUS ? -1 : nearest.index;
+    const nearest = findNearestNavigableSegment(point, this.state.route);
+    const canSelectRoute = !this.state.route.isMoving
+      && !this.state.route.completed
+      && nearest.available;
+    const hoveredSegmentIndex = isBobHovered || nearest.distance > PATH_HIT_RADIUS || !canSelectRoute
+      ? -1
+      : this.state.route.segments.indexOf(nearest.segment);
     const bobHoverChanged = plumbBob.isHovered !== isBobHovered;
     const segmentHoverChanged = this.state.inclinometer.hoveredSegmentIndex !== hoveredSegmentIndex;
     if (!bobHoverChanged && !segmentHoverChanged) return;
@@ -1416,12 +1827,267 @@ class Game {
     this.requestRender();
   }
 
-  selectPathSegment(index) {
-    if (!Number.isInteger(index) || index < 0 || index >= this.state.environment.pathSegments.length) return;
-    if (this.state.inclinometer.activeSegmentIndex === index) return;
-    this.state.inclinometer.activeSegmentIndex = index;
+  canUseRouteControls() {
+    return this.state.scene === "gameplay"
+      && this.state.gameRunning
+      && !this.state.gamePaused;
+  }
+
+  selectRouteSegment(segmentId) {
+    const route = this.state.route;
+    if (!this.canUseRouteControls()) return false;
+    if (route.isMoving) {
+      route.message = "Finish crossing this passage before choosing another.";
+      this.updateRouteHUD();
+      return false;
+    }
+    if (route.completed) {
+      route.message = "The destination has been reached. Restart the route to travel again.";
+      this.updateRouteHUD();
+      return false;
+    }
+
+    const segment = getAvailableRouteSegments(route).find((candidate) => candidate.id === segmentId);
+    if (!segment) {
+      route.message = "That passage is not connected yet. Follow the highlighted route.";
+      this.updateRouteHUD();
+      this.requestRender();
+      return false;
+    }
+
+    route.selectedSegmentId = segment.id;
+    route.message = this.getRouteSelectionMessage(segment);
+    refreshRouteSegmentStates(route);
+    this.state.inclinometer.activeSegmentIndex = route.segments.indexOf(segment);
     this.state.inclinometer.activatedAt = performance.now();
     this.updateInclinometerReading();
+    this.updateRouteHUD();
+    this.requestRender();
+    return true;
+  }
+
+  getRouteSelectionMessage(segment) {
+    const angle = Math.round(segment.angle);
+    const direction = segment.type === "uphill"
+      ? "Uphill passage ahead."
+      : segment.type === "downhill" ? "Descending pathway." : "Level passage ahead.";
+    if (Math.abs(angle) >= 30) {
+      const slope = segment.type === "uphill"
+        ? "uphill"
+        : segment.type === "downhill" ? "descending" : "level";
+      return `Steep ${slope} passage ahead · ${angle > 0 ? "+" : ""}${angle}°.`;
+    }
+    return direction;
+  }
+
+  startRouteTravel() {
+    const route = this.state.route;
+    if (!this.canUseRouteControls() || route.isMoving || route.completed) return;
+
+    const segment = getAvailableRouteSegments(route)
+      .find((candidate) => candidate.id === route.selectedSegmentId);
+    if (!segment) {
+      route.message = "Choose a connected passage before setting out.";
+      this.updateRouteHUD();
+      return;
+    }
+
+    route.isMoving = true;
+    route.activeSegmentId = segment.id;
+    route.movementElapsed = 0;
+    route.movementDuration = segment.length / ROUTE_SPEED;
+    route.segmentProgress = 0;
+    route.message = `Following ${segment.label.toLowerCase()}…`;
+    refreshRouteSegmentStates(route);
+    this.state.inclinometer.activeSegmentIndex = route.segments.indexOf(segment);
+    this.state.inclinometer.activatedAt = performance.now();
+    this.updateInclinometerReading();
+    this.updateRouteHUD();
+
+    if (this.preferences.animations) {
+      this.scheduleFrame();
+    } else {
+      this.advanceRouteMovement(route.movementDuration);
+      this.requestRender();
+    }
+  }
+
+  advanceRouteMovement(deltaTime) {
+    const route = this.state.route;
+    if (!route.isMoving || deltaTime <= 0) return;
+
+    const segment = route.segments.find((candidate) => candidate.id === route.activeSegmentId);
+    if (!segment) {
+      throw new Error("The active route segment is missing from the pathway.");
+    }
+
+    route.movementElapsed = Math.min(route.movementDuration, route.movementElapsed + deltaTime);
+    route.segmentProgress = route.movementDuration > 0
+      ? clampValue(route.movementElapsed / route.movementDuration, 0, 1)
+      : 1;
+    const nextPosition = getPointOnPathSegment(segment, route.segmentProgress);
+    route.playerPosition.x = nextPosition.x;
+    route.playerPosition.y = nextPosition.y;
+    this.state.playerPosition = route.playerPosition;
+    updateRouteProgress(route);
+
+    if (route.segmentProgress >= 1) {
+      route.nodePosition = { ...segment.end };
+      route.currentSegmentId = segment.id;
+      if (!route.completedSegmentIds.includes(segment.id)) {
+        route.completedSegmentIds.push(segment.id);
+      }
+      route.activeSegmentId = null;
+      route.isMoving = false;
+      route.segmentProgress = 0;
+      route.movementDuration = 0;
+      route.movementElapsed = 0;
+      route.completed = pointsMatch(route.nodePosition, route.destinationPoint);
+
+      if (route.completed) {
+        route.selectedSegmentId = null;
+        route.message = "Destination reached. This mountain route is complete.";
+      } else {
+        const nextSegments = getAvailableRouteSegments(route);
+        route.selectedSegmentId = nextSegments[0]?.id ?? null;
+        route.message = route.selectedSegmentId
+          ? this.getRouteSelectionMessage(nextSegments[0])
+          : "No connected passage continues from here.";
+      }
+      refreshRouteSegmentStates(route);
+      this.updateInclinometerReading();
+    }
+
+    updateRouteProgress(route);
+    this.updateRouteHUD();
+  }
+
+  restartRoute() {
+    if (!this.canUseRouteControls()) return;
+
+    this.state.route = createRouteState(this.state.environment.pathSegments);
+    this.state.playerPosition = this.state.route.playerPosition;
+    this.state.inclinometer.activeSegmentIndex = 0;
+    this.state.inclinometer.activatedAt = performance.now();
+    this.updateInclinometerReading();
+    this.routeOptionSignature = "";
+    this.updateRouteHUD();
+    this.requestRender();
+  }
+
+  updateRouteHUD() {
+    const route = this.state.route;
+    const currentElement = this.app.querySelector("#route-current-segment");
+    const typeElement = this.app.querySelector("#route-current-type");
+    const statusElement = this.app.querySelector("#route-status");
+    const optionsElement = this.app.querySelector("#route-options");
+    const travelButton = this.app.querySelector("#route-travel");
+    const restartButton = this.app.querySelector("#route-restart");
+    const completeElement = this.app.querySelector("#route-complete");
+    const progressTrack = this.app.querySelector("#route-progress-meter");
+    const progressFill = this.app.querySelector("#route-progress-fill");
+    const progressMarker = this.app.querySelector("#route-progress-marker");
+    const progressPercent = this.app.querySelector("#route-progress-percent");
+    const progressCopy = this.app.querySelector("#route-progress-copy");
+    if (
+      !currentElement
+      || !typeElement
+      || !statusElement
+      || !optionsElement
+      || !travelButton
+      || !restartButton
+      || !completeElement
+      || !progressTrack
+      || !progressFill
+      || !progressMarker
+      || !progressPercent
+      || !progressCopy
+    ) return;
+
+    const activeSegment = route.segments.find((segment) =>
+      segment.id === (route.activeSegmentId || route.selectedSegmentId)
+    );
+    currentElement.textContent = route.completed
+      ? "Destination reached"
+      : activeSegment
+        ? activeSegment.label
+        : route.currentSegmentId
+          ? route.segments.find((segment) => segment.id === route.currentSegmentId)?.label ?? "Mountain trail"
+          : "Mountain trail";
+    typeElement.textContent = route.completed
+      ? "Route complete"
+      : activeSegment
+        ? `${activeSegment.type} · ${activeSegment.angle > 0 ? "+" : ""}${Math.round(activeSegment.angle)}°`
+        : "Awaiting the next passage";
+    statusElement.textContent = route.message;
+
+    const available = getAvailableRouteSegments(route);
+    const optionSignature = `${route.selectedSegmentId || ""}|${available.map((segment) => segment.id).join(",")}`;
+    if (optionSignature !== this.routeOptionSignature) {
+      optionsElement.replaceChildren();
+      if (available.length === 0) {
+        const note = document.createElement("span");
+        note.className = "route-no-options";
+        note.textContent = route.completed ? "The destination seal is reached." : "No connected passage is available.";
+        optionsElement.append(note);
+      } else {
+        for (const segment of available) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "route-choice";
+          button.dataset.routeSegment = segment.id;
+          button.setAttribute("aria-pressed", String(route.selectedSegmentId === segment.id));
+          button.disabled = !this.canUseRouteControls() || route.isMoving;
+
+          const marker = document.createElement("span");
+          marker.className = "route-choice-mark";
+          marker.setAttribute("aria-hidden", "true");
+          marker.textContent = route.segments.indexOf(segment) + 1;
+          const copy = document.createElement("span");
+          copy.className = "route-choice-copy";
+          const label = document.createElement("strong");
+          label.textContent = segment.label;
+          const detail = document.createElement("small");
+          detail.textContent = `${segment.type} · ${segment.angle > 0 ? "+" : ""}${Math.round(segment.angle)}°`;
+          copy.append(label, detail);
+          button.append(marker, copy);
+          optionsElement.append(button);
+        }
+      }
+      this.routeOptionSignature = optionSignature;
+    } else {
+      for (const button of optionsElement.querySelectorAll("[data-route-segment]")) {
+        button.disabled = !this.canUseRouteControls() || route.isMoving;
+        button.setAttribute("aria-pressed", String(button.dataset.routeSegment === route.selectedSegmentId));
+      }
+    }
+
+    const percent = Math.round(route.progress * 100);
+    const progressLabel = `${percent}%`;
+    progressPercent.textContent = progressLabel;
+    progressFill.style.width = progressLabel;
+    progressMarker.style.left = progressLabel;
+    progressTrack.setAttribute("aria-valuenow", String(percent));
+    progressTrack.setAttribute("aria-valuetext", `${percent}% of the mountain route`);
+    progressCopy.textContent = `${route.completedSegmentIds.length} of ${route.segments.length} passages`;
+    if (route.isMoving) {
+      progressCopy.textContent = `${route.completedSegmentIds.length + 1} of ${route.segments.length} passages`;
+    } else if (route.completed) {
+      progressCopy.textContent = `${route.segments.length} of ${route.segments.length} passages`;
+    }
+
+    const selectedSegment = route.segments.find((segment) => segment.id === route.selectedSegmentId);
+    travelButton.textContent = route.isMoving
+      ? "Following the path…"
+      : route.completed
+        ? "Destination reached"
+        : selectedSegment ? `Travel ${selectedSegment.label}` : "Choose a passage";
+    travelButton.disabled = !this.canUseRouteControls()
+      || route.isMoving
+      || route.completed
+      || !route.selectedSegmentId;
+    restartButton.disabled = !this.canUseRouteControls();
+    completeElement.hidden = !route.completed;
   }
 
   handlePointerUp(event) {
@@ -1625,16 +2291,13 @@ class Game {
     const inclinometer = this.state.inclinometer;
     const plumbBob = this.state.plumbBob;
     const segments = this.state.environment.pathSegments;
-
-    if (plumbBob.isMoving || plumbBob.isSettling) {
-      const nearest = findNearestPathSegment(plumbBob.targetPosition, segments);
-      if (
-        nearest.distance <= PATH_HIT_RADIUS
-        && nearest.index !== inclinometer.activeSegmentIndex
-      ) {
-        inclinometer.activeSegmentIndex = nearest.index;
-        inclinometer.activatedAt = performance.now();
-      }
+    const route = this.state.route;
+    const activeRouteSegmentId = route.activeSegmentId
+      || route.selectedSegmentId
+      || route.currentSegmentId;
+    if (activeRouteSegmentId) {
+      const routeSegmentIndex = segments.findIndex((segment) => segment.id === activeRouteSegmentId);
+      if (routeSegmentIndex >= 0) inclinometer.activeSegmentIndex = routeSegmentIndex;
     }
 
     const segment = segments[inclinometer.activeSegmentIndex];
@@ -1747,7 +2410,6 @@ class Game {
       x: anchor.x,
       y: this.state.environment.height * 0.52,
     }, true);
-    this.state.inclinometer.activeSegmentIndex = 0;
     this.state.inclinometer.hoveredSegmentIndex = -1;
     this.state.inclinometer.activatedAt = performance.now();
     this.updateInclinometerReading();
@@ -1780,7 +2442,8 @@ class Game {
       this.height,
       time,
       this.state.plumbBob,
-      this.state.inclinometer
+      this.state.inclinometer,
+      this.state.route
     );
   }
 
@@ -1810,6 +2473,7 @@ class Game {
 
     this.state.scene = screen;
     this.state.mode = screen === "levels" ? "level_select" : screen === "gameplay" ? "playing" : "menu";
+    this.updateRouteHUD();
     nextPanel.classList.add("screen-enter");
 
     if (focusHeading) {
@@ -1834,6 +2498,7 @@ class Game {
     this.state.plumbBob.active = !paused;
     this.updatePauseOverlay();
     this.updatePlumbBobHUD(paused ? "Paused" : null);
+    this.updateRouteHUD();
     if (paused) {
       if (this.frameRequest !== null) {
         cancelAnimationFrame(this.frameRequest);
@@ -1869,9 +2534,10 @@ class Game {
     this.app.querySelector("#gameplay-folio").textContent = `LEVEL ${romanNumerals[levelIndex]}`;
     this.app.querySelector("#canvas-level-number").textContent = `NO. ${levelNumber}`;
     this.app.querySelector("#gameplay-message").textContent =
-      "Select a marked path segment to read its incline; move the plumb-bob to adjust the vertical reference. Focus the canvas and press Space, then use arrow keys to move it.";
+      "Choose the highlighted connected passage and travel to the next junction. Move the plumb-bob to monitor balance and inclination.";
     this.updateInclinometerReading();
     this.updatePlumbBobHUD();
+    this.updateRouteHUD();
     this.updatePauseOverlay();
     this.showScreen("gameplay");
   }
@@ -1892,7 +2558,8 @@ class Game {
         this.height,
         this.preferences.animations ? this.lastRenderTime : 0,
         this.state.plumbBob,
-        this.state.inclinometer
+        this.state.inclinometer,
+        this.state.route
       );
     }
   }
@@ -1910,6 +2577,7 @@ class Game {
     const deltaTime = this.lastRenderTime > 0
       ? clampValue((time - this.lastRenderTime) / 1000, 0, 0.05)
       : 1 / 60;
+    this.advanceRouteMovement(deltaTime);
     this.advancePlumbBobMovement(deltaTime);
     this.updateBalanceState();
     this.lastRenderTime = time;
@@ -1918,7 +2586,8 @@ class Game {
       this.height,
       this.preferences.animations ? time : 0,
       this.state.plumbBob,
-      this.state.inclinometer
+      this.state.inclinometer,
+      this.state.route
     );
     this.scheduleFrame();
   }
