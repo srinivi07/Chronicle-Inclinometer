@@ -231,7 +231,7 @@
             <button class="measurement-reset" type="button" data-action="reset-measurement" aria-label="Reset plumb-bob and inclinometer to the level reference">
               Reset reference
             </button>
-            <p class="plumb-bob-hint">Select a marked segment <span aria-hidden="true">·</span> drag the bob <span aria-hidden="true">·</span> focus canvas: Space + arrows</p>
+            <p class="plumb-bob-hint">Choose a connected passage <span aria-hidden="true">·</span> drag cargo or bob <span aria-hidden="true">·</span> Space + arrows for bob</p>
           </div>
           <div class="balance-hud" data-stability="stable" role="group" aria-label="Weight distribution and balance">
             <div class="balance-state">
@@ -305,6 +305,24 @@
             </div>
             <p class="route-complete" id="route-complete" hidden>Destination reached. Restart the route to travel it again.</p>
           </div>
+          <div class="load-hud" role="group" aria-label="Cargo and transportation management">
+            <div class="load-hud-heading">
+              <div>
+                <p class="load-hud-title">Cargo manifest</p>
+                <span id="load-feedback" aria-live="polite" aria-atomic="true">Select a load from the cards or the trail to inspect it.</span>
+              </div>
+              <div class="load-hud-summary">
+                <span>Available<strong id="load-available-count">4</strong></span>
+                <span>Transported<strong id="load-transported-count">0</strong></span>
+                <span>Caravan weight<strong id="load-transported-weight">0.00</strong></span>
+              </div>
+            </div>
+            <div class="load-list" id="load-list" role="group" aria-label="Transportable loads"></div>
+            <div class="load-action-row">
+              <span>Selected<strong id="load-selected-name">None</strong></span>
+              <button class="load-action-button" id="load-action" type="button" data-load-action="toggle" disabled>Select a load</button>
+            </div>
+          </div>
           <div class="game-frame">
             <div class="frame-rule" aria-hidden="true"></div>
             <div class="canvas-wrap">
@@ -313,7 +331,7 @@
                 role="application"
                 tabindex="0"
                 aria-keyshortcuts="Space Enter ArrowLeft ArrowRight ArrowUp ArrowDown"
-                aria-label="Interactive parchment folio. Select a highlighted connected trail passage or move the plumb-bob to adjust its reference. Use the route controls to travel."
+                aria-label="Interactive parchment folio. Select connected trail passages, drag staged cargo to reposition it, or move the plumb-bob to adjust its reference. Use the route controls to travel with selected cargo."
               >
                 Your browser does not support the HTML canvas. Please use a modern browser.
               </canvas>

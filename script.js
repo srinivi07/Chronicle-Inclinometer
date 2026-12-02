@@ -76,6 +76,9 @@ const PATH_HIT_RADIUS = 42;
 const PATH_CURVE_SAMPLES = 16;
 const ROUTE_SPEED = 185;
 const ROUTE_NODE_TOLERANCE = 0.01;
+const LOAD_CARAVAN_SPACING = 36;
+const MAX_CARAVAN_LOADS = 2;
+const LOAD_DESTINATION_ZONE_DISTANCE = 80;
 const NEEDLE_TRANSITION_MS = 260;
 const LEVEL_ANGLE_TOLERANCE = 5;
 const BALANCE_THRESHOLDS = Object.freeze({
@@ -93,9 +96,77 @@ const BOB_MOVEMENT = Object.freeze({
   snapDistance: 0.3,
   snapSpeed: 3,
 });
+const LOAD_MOVEMENT = Object.freeze({
+  spring: 110,
+  damping: 22,
+  maxSpeed: 620,
+  snapDistance: 0.35,
+  snapSpeed: 3,
+});
+const LOAD_DEFINITIONS = Object.freeze([
+  {
+    id: "parchment-bundle",
+    label: "Parchment bundle",
+    type: "bundle",
+    weight: 0.65,
+    dimensions: { width: 32, height: 24 },
+    position: { x: 82, y: 454 },
+  },
+  {
+    id: "supply-crate",
+    label: "Supply crate",
+    type: "crate",
+    weight: 1.4,
+    dimensions: { width: 36, height: 30 },
+    position: { x: 123, y: 454 },
+  },
+  {
+    id: "heavy-cargo-box",
+    label: "Heavy cargo box",
+    type: "heavy",
+    weight: 2.7,
+    dimensions: { width: 42, height: 34 },
+    position: { x: 171, y: 454 },
+  },
+  {
+    id: "sealed-manuscript-case",
+    label: "Sealed manuscript case",
+    type: "folio",
+    weight: 1.8,
+    dimensions: { width: 40, height: 26 },
+    position: { x: 218, y: 454 },
+  },
+]);
 
 function clampValue(value, minimum, maximum) {
   return Math.min(maximum, Math.max(minimum, value));
+}
+
+function createLoadObjects() {
+  return LOAD_DEFINITIONS.map((definition) => {
+    const position = { ...definition.position };
+    return {
+      id: definition.id,
+      label: definition.label,
+      type: definition.type,
+      weight: definition.weight,
+      dimensions: { ...definition.dimensions },
+      position,
+      previousPosition: { ...position },
+      targetPosition: { ...position },
+      velocity: { x: 0, y: 0 },
+      dragOffset: { x: 0, y: 0 },
+      isMoving: false,
+      isSettling: false,
+      isSelected: false,
+      visible: true,
+      active: false,
+      status: "available",
+      movementStatus: "staged",
+      routeDistance: 0,
+      caravanOrder: 0,
+    };
+  });
 }
 
 function pointsMatch(first, second) {
@@ -201,6 +272,25 @@ function getPointOnPathSegment(segment, progress) {
   return { ...segment.end };
 }
 
+function getRoutePositionAtDistance(route, distance) {
+  const firstSegment = route.segments[0];
+  if (distance <= 0) {
+    return {
+      x: route.startPoint.x + distance,
+      y: route.startPoint.y,
+    };
+  }
+  if (distance >= route.totalLength) return { ...route.destinationPoint };
+
+  const segment = route.segments.find((candidate) =>
+    distance >= candidate.routeStartDistance
+    && distance <= candidate.routeEndDistance
+  );
+  if (!segment) return { ...firstSegment.start };
+  const segmentDistance = distance - segment.routeStartDistance;
+  return getPointOnPathSegment(segment, segmentDistance / segment.length);
+}
+
 function getAvailableRouteSegments(route) {
   return route.segments.filter((segment) =>
     !route.completedSegmentIds.includes(segment.id)
@@ -226,6 +316,7 @@ function updateRouteProgress(route) {
   const activeSegment = route.segments.find((segment) => segment.id === route.activeSegmentId);
   const traversedDistance = completedDistance
     + (activeSegment ? activeSegment.length * route.segmentProgress : 0);
+  route.traveledDistance = traversedDistance;
   route.progress = route.totalLength > 0
     ? clampValue(traversedDistance / route.totalLength, 0, 1)
     : 0;
@@ -257,6 +348,13 @@ function createRouteState(segments) {
     throw new Error("Every mountain route passage must connect to the starting trail.");
   }
 
+  let totalLength = 0;
+  for (const segment of segments) {
+    segment.routeStartDistance = totalLength;
+    totalLength += segment.length;
+    segment.routeEndDistance = totalLength;
+  }
+
   const startPoint = { ...startSegment.start };
   const destinationPoint = { ...destinationSegment.end };
   const route = {
@@ -269,8 +367,9 @@ function createRouteState(segments) {
     selectedSegmentId: startSegment.id,
     activeSegmentId: null,
     completedSegmentIds: [],
-    totalLength: segments.reduce((total, segment) => total + segment.length, 0),
+    totalLength,
     progress: 0,
+    traveledDistance: 0,
     segmentProgress: 0,
     movementDuration: 0,
     movementElapsed: 0,
@@ -543,6 +642,8 @@ class GameState {
     this.balancePhysics = createBalancePhysics(this.environment);
     this.route = createRouteState(this.environment.pathSegments);
     this.playerPosition = this.route.playerPosition;
+    this.loads = createLoadObjects();
+    this.selectedLoadId = null;
     this.objectPositions = {
       start: { x: 0.12, y: 0.74 },
       destination: { x: 0.85, y: 0.27 },
@@ -550,7 +651,6 @@ class GameState {
     };
     this.actionCount = 0;
     this.gravityQuarterTurns = 0;
-    this.loads = [];
   }  
 
   startLevel(levelIndex) {
@@ -566,13 +666,14 @@ class GameState {
     this.environment.pathSegments = createPathSegments();
     this.route = createRouteState(this.environment.pathSegments);
     this.playerPosition = this.route.playerPosition;
+    this.loads = createLoadObjects();
+    this.selectedLoadId = null;
     this.plumbBob = createPlumbBob(this.environment);
     this.plumbBob.active = true;
     this.inclinometer = createInclinometer();
     this.balancePhysics = createBalancePhysics(this.environment);
     this.actionCount = 0;
     this.gravityQuarterTurns = 0;
-    this.loads = [];
     return true;
   }
 }
@@ -585,7 +686,7 @@ class FolioRenderer {
     this.sceneHeight = environment.height;
   }
 
-  render(width, height, time = 0, plumbBob = null, inclinometer = null, route = null) {
+  render(width, height, time = 0, plumbBob = null, inclinometer = null, route = null, loads = []) {
     const ctx = this.context;
     ctx.clearRect(0, 0, width, height);
     this.drawBackground(ctx, width, height);
@@ -608,6 +709,7 @@ class FolioRenderer {
     this.drawInclinometer(ctx, time, inclinometer);
     this.drawGameplayInterface(ctx);
     this.drawRoutePlayer(ctx, route);
+    this.drawLoads(ctx, loads, time);
     if (plumbBob && plumbBob.visible) {
       this.drawRope(ctx, plumbBob);
       this.drawPlumbBob(ctx, plumbBob, time);
@@ -992,6 +1094,135 @@ class FolioRenderer {
     ctx.fill();
     ctx.stroke();
     ctx.restore();
+  }
+
+  drawLoads(ctx, loads, time) {
+    if (!Array.isArray(loads)) return;
+    for (const load of loads) {
+      if (!load.visible) continue;
+
+      const { x, y } = load.position;
+      const { width, height } = load.dimensions;
+      const left = -width / 2;
+      const top = -height / 2;
+      ctx.save();
+      ctx.translate(x, y);
+      if (load.isSelected) {
+        const pulse = 0.62 + Math.sin(time / 360) * 0.08;
+        ctx.strokeStyle = `rgba(168, 132, 72, ${pulse})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(0, height * 0.62, width * 0.72, 7, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.shadowColor = "rgba(56, 41, 31, 0.28)";
+      ctx.shadowBlur = 5;
+      ctx.shadowOffsetY = 3;
+
+      if (load.type === "bundle") {
+        ctx.fillStyle = "#d8c49c";
+        ctx.strokeStyle = "#80623c";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(-5, 0, width * 0.34, height * 0.42, -0.12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(6, 1, width * 0.3, height * 0.4, 0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowColor = "transparent";
+        ctx.strokeStyle = "#8b6a3e";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-2, top + 3);
+        ctx.lineTo(-2, top + height - 3);
+        ctx.moveTo(6, top + 3);
+        ctx.lineTo(6, top + height - 3);
+        ctx.stroke();
+      } else {
+        const wood = ctx.createLinearGradient(left, top, -left, -top);
+        wood.addColorStop(0, load.type === "heavy" ? "#68472b" : "#987044");
+        wood.addColorStop(0.52, load.type === "heavy" ? "#845a32" : "#b18a57");
+        wood.addColorStop(1, load.type === "heavy" ? "#583b27" : "#89633d");
+        ctx.fillStyle = wood;
+        ctx.strokeStyle = "#503923";
+        ctx.lineWidth = 1.6;
+        ctx.fillRect(left, top, width, height);
+        ctx.strokeRect(left, top, width, height);
+        ctx.shadowColor = "transparent";
+
+        if (load.type === "crate") {
+          ctx.strokeStyle = "rgba(239, 216, 171, 0.58)";
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(left + 4, top + 4, width - 8, height - 8);
+          ctx.beginPath();
+          ctx.moveTo(left + 5, top + 5);
+          ctx.lineTo(-left - 5, -top - 5);
+          ctx.moveTo(-left - 5, top + 5);
+          ctx.lineTo(left + 5, -top - 5);
+          ctx.stroke();
+          ctx.fillStyle = "#c1a56f";
+          for (const [studX, studY] of [
+            [left + 3, top + 3], [-left - 3, top + 3],
+            [left + 3, -top - 3], [-left - 3, -top - 3],
+          ]) {
+            ctx.beginPath();
+            ctx.arc(studX, studY, 1.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (load.type === "heavy") {
+          ctx.strokeStyle = "#c1a56f";
+          ctx.lineWidth = 3;
+          ctx.strokeRect(left + 4, top + 4, width - 8, height - 8);
+          ctx.strokeStyle = "rgba(239, 216, 171, 0.72)";
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(left + 6, top + 7);
+          ctx.lineTo(-left - 6, -top - 7);
+          ctx.moveTo(-left - 6, top + 7);
+          ctx.lineTo(left + 6, -top - 7);
+          ctx.stroke();
+          ctx.fillStyle = "#d6bb7c";
+          for (const [studX, studY] of [
+            [left + 3, top + 3], [-left - 3, top + 3],
+            [left + 3, -top - 3], [-left - 3, -top - 3],
+          ]) {
+            ctx.beginPath();
+            ctx.arc(studX, studY, 1.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          ctx.fillStyle = "#ead9b5";
+          ctx.fillRect(left + 4, top + 4, width - 8, height - 8);
+          ctx.strokeStyle = "#a88448";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(left + 4, top + 4, width - 8, height - 8);
+          ctx.strokeStyle = "#8b6a3e";
+          ctx.beginPath();
+          ctx.moveTo(left + 8, -2);
+          ctx.lineTo(-left - 7, -2);
+          ctx.moveTo(left + 8, 2);
+          ctx.lineTo(-left - 10, 2);
+          ctx.stroke();
+          ctx.fillStyle = "#702f39";
+          ctx.beginPath();
+          ctx.arc(width * 0.27, 0, 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#d6bb7c";
+          ctx.stroke();
+        }
+      }
+
+      if (load.status === "delivered") {
+        ctx.fillStyle = "#526247";
+        ctx.font = '600 8px "Crimson Pro", Georgia, serif';
+        ctx.textAlign = "center";
+        ctx.fillText("DELIVERED", 0, height * 0.82);
+      }
+      ctx.restore();
+    }
   }
 
   drawStartingPlatform(ctx) {
@@ -1591,7 +1822,9 @@ class Game {
     this.frameRequest = null;
     this.lastRenderTime = 0;
     this.activePointerId = null;
+    this.activeLoadId = null;
     this.routeOptionSignature = "";
+    this.loadCardSignature = "";
     this.resizeObserver = new ResizeObserver(() => this.resize());
 
     this.app.addEventListener("click", (event) => this.handleClick(event));
@@ -1606,6 +1839,7 @@ class Game {
     this.updatePreferenceControls();
     this.updateInclinometerReading();
     this.updateRouteHUD();
+    this.updateLoadHUD();
     this.showScreen("menu", false);
     this.resize();
     this.scheduleFrame();
@@ -1662,8 +1896,18 @@ class Game {
 
   handleClick(event) {
     if (!(event.target instanceof Element)) return;
-    const control = event.target.closest("[data-action], [data-screen], [data-setting], [data-level], [data-route-segment]");
+    const control = event.target.closest("[data-action], [data-screen], [data-setting], [data-level], [data-route-segment], [data-load-id], [data-load-action]");
     if (!(control instanceof HTMLButtonElement) || !this.app.contains(control)) return;
+
+    if (control.dataset.loadId) {
+      this.selectLoad(control.dataset.loadId);
+      return;
+    }
+
+    if (control.dataset.loadAction === "toggle") {
+      this.toggleSelectedLoadTransport();
+      return;
+    }
 
     if (control.dataset.routeSegment) {
       this.selectRouteSegment(control.dataset.routeSegment);
@@ -1737,6 +1981,15 @@ class Game {
     return dx * dx + dy * dy <= hitRadius * hitRadius;
   }
 
+  getLoadAt(point) {
+    return [...this.state.loads].reverse().find((load) =>
+      load.visible
+      && load.status !== "delivered"
+      && Math.abs(point.x - load.position.x) <= load.dimensions.width / 2 + 8
+      && Math.abs(point.y - load.position.y) <= load.dimensions.height / 2 + 8
+    ) ?? null;
+  }
+
   handlePointerDown(event) {
     if (
       !this.canInteractWithPlumbBob()
@@ -1748,6 +2001,34 @@ class Game {
     if (!point) return;
 
     if (!this.isPlumbBobHit(point)) {
+      const load = this.getLoadAt(point);
+      if (load) {
+        event.preventDefault();
+        this.canvas.focus({ preventScroll: true });
+        this.selectLoad(load.id);
+        if (load.status !== "available" || this.state.route.isMoving) return;
+
+        this.activePointerId = event.pointerId;
+        this.activeLoadId = load.id;
+        load.isSelected = true;
+        load.isMoving = true;
+        load.isSettling = false;
+        load.targetPosition.x = load.position.x;
+        load.targetPosition.y = load.position.y;
+        load.velocity.x = 0;
+        load.velocity.y = 0;
+        load.movementStatus = "dragging";
+        load.dragOffset = {
+          x: load.position.x - point.x,
+          y: load.position.y - point.y,
+        };
+        this.canvas.classList.add("is-load-dragging");
+        this.canvas.setPointerCapture(event.pointerId);
+        this.updateLoadHUD(`${load.label} selected. Drag to reposition.`);
+        this.requestRender();
+        return;
+      }
+
       const nearest = findNearestNavigableSegment(point, this.state.route);
       if (!nearest.segment || nearest.distance > PATH_HIT_RADIUS) return;
       event.preventDefault();
@@ -1784,6 +2065,17 @@ class Game {
       if (event.pointerId !== this.activePointerId) return;
       const point = this.canvasPointToScene(event.clientX, event.clientY);
       if (!point) return;
+      if (this.activeLoadId) {
+        const load = this.state.loads.find((candidate) => candidate.id === this.activeLoadId);
+        if (!load) throw new Error("The selected cargo load is missing from game state.");
+        this.updateLoadPosition(load, {
+          x: point.x + load.dragOffset.x,
+          y: point.y + load.dragOffset.y,
+        });
+        this.updateLoadHUD();
+        this.requestRender();
+        return;
+      }
       const plumbBob = this.state.plumbBob;
       this.updatePlumbBobPosition({
         x: point.x + plumbBob.dragOffset.x,
@@ -1866,6 +2158,304 @@ class Game {
     return true;
   }
 
+  selectLoad(loadId) {
+    if (!this.canUseRouteControls()) return false;
+    if (this.state.route.isMoving) {
+      this.updateLoadHUD("Wait for the route passage to finish before changing cargo.");
+      return false;
+    }
+
+    const load = this.state.loads.find((candidate) => candidate.id === loadId);
+    if (!load || load.status === "delivered") return false;
+
+    const previous = this.state.loads.find((candidate) => candidate.id === this.state.selectedLoadId);
+    if (previous && previous !== load) {
+      previous.isSelected = false;
+      if (previous.status === "available") previous.active = false;
+    }
+    this.state.selectedLoadId = load.id;
+    load.isSelected = true;
+    if (load.status === "available") load.active = true;
+    this.updateBalanceState();
+    this.updateLoadHUD(`${load.label} selected.`);
+    this.requestRender();
+    return true;
+  }
+
+  updateLoadPosition(load, position, immediate = false) {
+    const bounds = this.state.environment.playableBounds;
+    const halfWidth = load.dimensions.width / 2;
+    const halfHeight = load.dimensions.height / 2;
+    load.targetPosition.x = clampValue(position.x, bounds.left + halfWidth, bounds.right - halfWidth);
+    load.targetPosition.y = clampValue(position.y, bounds.top + halfHeight, bounds.bottom - halfHeight);
+    load.active = true;
+
+    if (immediate || !this.preferences.animations) {
+      load.previousPosition.x = load.position.x;
+      load.previousPosition.y = load.position.y;
+      load.position.x = load.targetPosition.x;
+      load.position.y = load.targetPosition.y;
+      load.velocity.x = 0;
+      load.velocity.y = 0;
+      load.isSettling = false;
+      load.movementStatus = "resting";
+    } else {
+      load.isSettling = true;
+      load.movementStatus = "settling";
+    }
+    this.updateBalanceState();
+  }
+
+  toggleSelectedLoadTransport() {
+    if (!this.canUseRouteControls()) return;
+    const load = this.state.loads.find((candidate) => candidate.id === this.state.selectedLoadId);
+    if (!load || load.status === "delivered") {
+      this.updateLoadHUD("Select an available load before changing the caravan.");
+      return;
+    }
+    if (this.state.route.isMoving || this.state.route.completed) {
+      this.updateLoadHUD("Finish or restart the route before changing cargo.");
+      return;
+    }
+
+    if (load.status === "available") {
+      const aboardCount = this.state.loads.filter((candidate) => candidate.status === "aboard").length;
+      if (aboardCount >= MAX_CARAVAN_LOADS) {
+        this.updateLoadHUD(`The caravan holds ${MAX_CARAVAN_LOADS} loads. Deliver its cargo first.`);
+        return;
+      }
+
+      const previousOrders = this.state.loads
+        .filter((candidate) => candidate.status === "aboard")
+        .map((candidate) => candidate.caravanOrder);
+      load.caravanOrder = Math.max(0, ...previousOrders) + 1;
+      load.status = "aboard";
+      load.active = true;
+      load.movementStatus = "loaded";
+      load.routeDistance = this.state.route.traveledDistance - load.caravanOrder * LOAD_CARAVAN_SPACING;
+      const position = getRoutePositionAtDistance(this.state.route, load.routeDistance);
+      load.position.x = position.x;
+      load.position.y = position.y;
+      load.targetPosition.x = position.x;
+      load.targetPosition.y = position.y;
+      load.velocity.x = 0;
+      load.velocity.y = 0;
+      this.updateCarriedLoadPositions();
+      this.updateLoadHUD(`${load.label} loaded. Transportation ready.`);
+    } else {
+      load.status = "available";
+      load.active = load.isSelected;
+      load.movementStatus = "staged";
+      load.caravanOrder = 0;
+      this.updateLoadHUD(`${load.label} returned to staging.`);
+    }
+    this.updateBalanceState();
+  }
+
+  updateCarriedLoadPositions() {
+    const route = this.state.route;
+    const aboardLoads = this.state.loads
+      .filter((load) => load.status === "aboard")
+      .sort((first, second) => first.caravanOrder - second.caravanOrder);
+    const deliveredLoads = [];
+
+    for (const load of aboardLoads) {
+      load.routeDistance = route.traveledDistance - load.caravanOrder * LOAD_CARAVAN_SPACING;
+      const position = getRoutePositionAtDistance(route, load.routeDistance);
+      load.previousPosition.x = load.position.x;
+      load.previousPosition.y = load.position.y;
+      load.position.x = position.x;
+      load.position.y = position.y;
+      load.targetPosition.x = position.x;
+      load.targetPosition.y = position.y;
+      load.velocity.x = 0;
+      load.velocity.y = 0;
+      load.isSettling = false;
+      load.movementStatus = route.isMoving ? "transporting" : "loaded";
+      if (
+        route.completed
+        && load.routeDistance >= route.totalLength - LOAD_DESTINATION_ZONE_DISTANCE
+      ) {
+        load.status = "delivered";
+        load.active = false;
+        load.isSelected = false;
+        load.movementStatus = "delivered";
+        load.position.x = route.destinationPoint.x;
+        load.position.y = route.destinationPoint.y;
+        load.targetPosition.x = route.destinationPoint.x;
+        load.targetPosition.y = route.destinationPoint.y;
+        if (this.state.selectedLoadId === load.id) this.state.selectedLoadId = null;
+        deliveredLoads.push(load);
+      }
+    }
+
+    const deliveryMessage = deliveredLoads
+      .map((load) => `${load.label} successfully transported.`)
+      .join(" ");
+    this.updateLoadHUD(deliveryMessage || null);
+  }
+
+  advanceLoadMovement(deltaTime) {
+    for (const load of this.state.loads) {
+      if ((!load.isMoving && !load.isSettling) || deltaTime <= 0) continue;
+
+      const delta = Math.min(deltaTime, 0.05);
+      const accelerationX =
+        (load.targetPosition.x - load.position.x) * LOAD_MOVEMENT.spring
+        - load.velocity.x * LOAD_MOVEMENT.damping;
+      const accelerationY =
+        (load.targetPosition.y - load.position.y) * LOAD_MOVEMENT.spring
+        - load.velocity.y * LOAD_MOVEMENT.damping;
+      load.velocity.x += accelerationX * delta;
+      load.velocity.y += accelerationY * delta;
+
+      const speed = Math.hypot(load.velocity.x, load.velocity.y);
+      if (speed > LOAD_MOVEMENT.maxSpeed) {
+        const speedScale = LOAD_MOVEMENT.maxSpeed / speed;
+        load.velocity.x *= speedScale;
+        load.velocity.y *= speedScale;
+      }
+
+      const bounds = this.state.environment.playableBounds;
+      const halfWidth = load.dimensions.width / 2;
+      const halfHeight = load.dimensions.height / 2;
+      load.previousPosition.x = load.position.x;
+      load.previousPosition.y = load.position.y;
+      load.position.x = clampValue(
+        load.position.x + load.velocity.x * delta,
+        bounds.left + halfWidth,
+        bounds.right - halfWidth
+      );
+      load.position.y = clampValue(
+        load.position.y + load.velocity.y * delta,
+        bounds.top + halfHeight,
+        bounds.bottom - halfHeight
+      );
+
+      const remainingDistance = Math.hypot(
+        load.targetPosition.x - load.position.x,
+        load.targetPosition.y - load.position.y
+      );
+      const remainingSpeed = Math.hypot(load.velocity.x, load.velocity.y);
+      if (
+        remainingDistance <= LOAD_MOVEMENT.snapDistance
+        && remainingSpeed <= LOAD_MOVEMENT.snapSpeed
+      ) {
+        load.position.x = load.targetPosition.x;
+        load.position.y = load.targetPosition.y;
+        load.velocity.x = 0;
+        load.velocity.y = 0;
+        load.isSettling = false;
+        load.movementStatus = load.isMoving ? "dragging" : "resting";
+      }
+    }
+  }
+
+  updateLoadHUD(feedback = null) {
+    const loads = this.state.loads;
+    const list = this.app.querySelector("#load-list");
+    const availableCount = this.app.querySelector("#load-available-count");
+    const transportedCount = this.app.querySelector("#load-transported-count");
+    const transportedWeight = this.app.querySelector("#load-transported-weight");
+    const selectedName = this.app.querySelector("#load-selected-name");
+    const feedbackElement = this.app.querySelector("#load-feedback");
+    const actionButton = this.app.querySelector("#load-action");
+    if (!list || !availableCount || !transportedCount || !transportedWeight || !selectedName || !feedbackElement || !actionButton) return;
+
+    const signature = loads.map((load) => load.id).join("|");
+    if (signature !== this.loadCardSignature) {
+      list.replaceChildren();
+      for (const load of loads) {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "load-card";
+        card.dataset.loadId = load.id;
+        card.setAttribute("aria-pressed", "false");
+
+        const glyph = document.createElement("span");
+        glyph.className = "load-glyph";
+        glyph.dataset.type = load.type;
+        glyph.setAttribute("aria-hidden", "true");
+        glyph.textContent = load.type === "bundle" ? "❧" : load.type === "folio" ? "✣" : "▧";
+        const copy = document.createElement("span");
+        copy.className = "load-card-copy";
+        const name = document.createElement("strong");
+        name.className = "load-card-name";
+        name.textContent = load.label;
+        const detail = document.createElement("span");
+        detail.className = "load-card-detail";
+        detail.textContent = `${load.weight.toFixed(2)} weight`;
+        const status = document.createElement("span");
+        status.className = "load-card-status";
+        const progress = document.createElement("span");
+        progress.className = "load-card-progress";
+        const fill = document.createElement("span");
+        fill.className = "load-card-progress-fill";
+        progress.append(fill);
+        copy.append(name, detail, status, progress);
+        card.append(glyph, copy);
+        list.append(card);
+      }
+      this.loadCardSignature = signature;
+    }
+
+    const available = loads.filter((load) => load.status === "available");
+    const aboard = loads.filter((load) => load.status === "aboard");
+    const delivered = loads.filter((load) => load.status === "delivered");
+    const aboardWeight = aboard.reduce((total, load) => total + load.weight, 0);
+    const selected = loads.find((load) => load.id === this.state.selectedLoadId);
+    const values = [
+      [availableCount, String(available.length)],
+      [transportedCount, String(aboard.length + delivered.length)],
+      [transportedWeight, aboardWeight.toFixed(2)],
+      [selectedName, selected ? selected.label : "None"],
+    ];
+    for (const [element, value] of values) {
+      if (element.textContent !== value) element.textContent = value;
+    }
+    if (feedback && feedbackElement.textContent !== feedback) feedbackElement.textContent = feedback;
+
+    for (const load of loads) {
+      const card = list.querySelector(`[data-load-id="${load.id}"]`);
+      if (!card) continue;
+      card.disabled = !this.canUseRouteControls()
+        || this.state.route.isMoving
+        || load.status === "delivered";
+      card.setAttribute("aria-pressed", String(load.isSelected));
+      card.dataset.status = load.status;
+      const status = card.querySelector(".load-card-status");
+      const fill = card.querySelector(".load-card-progress-fill");
+      if (status) {
+        const percent = load.status === "delivered"
+          ? 100
+          : load.status === "aboard"
+            ? Math.round(clampValue(load.routeDistance / this.state.route.totalLength, 0, 1) * 100)
+            : load.isSelected ? 0 : null;
+        const text = load.status === "delivered"
+          ? "Delivered"
+          : load.status === "aboard"
+            ? `Caravan · ${percent}%`
+              : load.isMoving
+                ? "Dragging"
+                : load.isSelected ? "Selected · staged" : "Staged";
+        if (status.textContent !== text) status.textContent = text;
+        if (fill) {
+          const progressWidth = `${percent ?? 0}%`;
+          if (fill.style.width !== progressWidth) fill.style.width = progressWidth;
+        }
+      }
+    }
+
+    actionButton.textContent = selected?.status === "aboard"
+      ? "Unload selected"
+      : selected?.status === "available" ? "Load selected" : "Select a load";
+    actionButton.disabled = !this.canUseRouteControls()
+      || this.state.route.isMoving
+      || this.state.route.completed
+      || !selected
+      || selected.status === "delivered";
+  }
+
   getRouteSelectionMessage(segment) {
     const angle = Math.round(segment.angle);
     const direction = segment.type === "uphill"
@@ -1903,6 +2493,9 @@ class Game {
     this.state.inclinometer.activatedAt = performance.now();
     this.updateInclinometerReading();
     this.updateRouteHUD();
+    if (this.state.loads.some((load) => load.status === "aboard")) {
+      this.updateLoadHUD("Transportation started.");
+    }
 
     if (this.preferences.animations) {
       this.scheduleFrame();
@@ -1959,6 +2552,8 @@ class Game {
     }
 
     updateRouteProgress(route);
+    this.updateCarriedLoadPositions();
+    this.updateBalanceState();
     this.updateRouteHUD();
   }
 
@@ -1967,11 +2562,13 @@ class Game {
 
     this.state.route = createRouteState(this.state.environment.pathSegments);
     this.state.playerPosition = this.state.route.playerPosition;
+    this.updateCarriedLoadPositions();
     this.state.inclinometer.activeSegmentIndex = 0;
     this.state.inclinometer.activatedAt = performance.now();
     this.updateInclinometerReading();
     this.routeOptionSignature = "";
     this.updateRouteHUD();
+    this.updateBalanceState();
     this.requestRender();
   }
 
@@ -2101,6 +2698,22 @@ class Game {
   finishPlumbBobInteraction(pointerId) {
     if (this.activePointerId !== pointerId) return;
 
+    if (this.activeLoadId) {
+      const load = this.state.loads.find((candidate) => candidate.id === this.activeLoadId);
+      this.activePointerId = null;
+      this.activeLoadId = null;
+      if (load) {
+        load.isMoving = false;
+        load.movementStatus = load.isSettling ? "settling" : "resting";
+      }
+      this.canvas.classList.remove("is-load-dragging");
+      if (this.canvas.hasPointerCapture(pointerId)) this.canvas.releasePointerCapture(pointerId);
+      this.updateBalanceState();
+      this.updateLoadHUD("Weight distribution updated.");
+      this.requestRender();
+      return;
+    }
+
     const plumbBob = this.state.plumbBob;
     this.activePointerId = null;
     plumbBob.isMoving = false;
@@ -2117,16 +2730,26 @@ class Game {
 
   cancelPlumbBobInteraction() {
     const pointerId = this.activePointerId;
+    const activeLoad = this.state.loads.find((load) => load.id === this.activeLoadId);
     const plumbBob = this.state.plumbBob;
     this.activePointerId = null;
+    this.activeLoadId = null;
     plumbBob.isMoving = false;
     plumbBob.isSelected = false;
     plumbBob.isHovered = false;
     plumbBob.movementState = "idle";
     plumbBob.releasedAt = null;
+    if (activeLoad) {
+      activeLoad.isMoving = false;
+      activeLoad.isSettling = false;
+      activeLoad.velocity.x = 0;
+      activeLoad.velocity.y = 0;
+      activeLoad.movementStatus = "resting";
+    }
     this.state.inclinometer.hoveredSegmentIndex = -1;
     this.canvas.classList.remove(
       "is-plumb-bob-dragging",
+      "is-load-dragging",
       "is-plumb-bob-hovered",
       "is-measuring-segment-hovered"
     );
@@ -2443,7 +3066,8 @@ class Game {
       time,
       this.state.plumbBob,
       this.state.inclinometer,
-      this.state.route
+      this.state.route,
+      this.state.loads
     );
   }
 
@@ -2474,6 +3098,7 @@ class Game {
     this.state.scene = screen;
     this.state.mode = screen === "levels" ? "level_select" : screen === "gameplay" ? "playing" : "menu";
     this.updateRouteHUD();
+    this.updateLoadHUD();
     nextPanel.classList.add("screen-enter");
 
     if (focusHeading) {
@@ -2499,6 +3124,7 @@ class Game {
     this.updatePauseOverlay();
     this.updatePlumbBobHUD(paused ? "Paused" : null);
     this.updateRouteHUD();
+    this.updateLoadHUD();
     if (paused) {
       if (this.frameRequest !== null) {
         cancelAnimationFrame(this.frameRequest);
@@ -2537,6 +3163,8 @@ class Game {
       "Choose the highlighted connected passage and travel to the next junction. Move the plumb-bob to monitor balance and inclination.";
     this.updateInclinometerReading();
     this.updatePlumbBobHUD();
+    this.loadCardSignature = "";
+    this.updateLoadHUD("Select a load from the cards or the trail to inspect it.");
     this.updateRouteHUD();
     this.updatePauseOverlay();
     this.showScreen("gameplay");
@@ -2559,7 +3187,8 @@ class Game {
         this.preferences.animations ? this.lastRenderTime : 0,
         this.state.plumbBob,
         this.state.inclinometer,
-        this.state.route
+        this.state.route,
+        this.state.loads
       );
     }
   }
@@ -2579,6 +3208,7 @@ class Game {
       : 1 / 60;
     this.advanceRouteMovement(deltaTime);
     this.advancePlumbBobMovement(deltaTime);
+    this.advanceLoadMovement(deltaTime);
     this.updateBalanceState();
     this.lastRenderTime = time;
     this.renderer.render(
@@ -2587,7 +3217,8 @@ class Game {
       this.preferences.animations ? time : 0,
       this.state.plumbBob,
       this.state.inclinometer,
-      this.state.route
+      this.state.route,
+      this.state.loads
     );
     this.scheduleFrame();
   }
