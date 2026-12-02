@@ -35,6 +35,10 @@ a {
   font: inherit;
 }
 
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
 .folio-shell {
   width: min(100% - 48px, 1024px);
   min-height: 100vh;
@@ -57,11 +61,14 @@ a {
 }
 
 .wordmark {
+  padding: 0;
   display: inline-flex;
   align-items: center;
   gap: 9px;
+  border: 0;
   color: var(--burgundy);
-  text-decoration: none;
+  background: transparent;
+  cursor: pointer;
   font-family: "IM Fell English", Georgia, serif;
   font-size: 19px;
   letter-spacing: 0.015em;
@@ -74,6 +81,8 @@ a {
 
 .edition,
 .eyebrow,
+.menu-heading,
+.level-number,
 .canvas-caption,
 .page-footer {
   font-size: 12px;
@@ -91,13 +100,113 @@ a {
   color: var(--gold);
 }
 
-.intro {
-  padding: clamp(31px, 6vh, 60px) 0 25px;
+.screen-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.screen[hidden] {
+  display: none;
+}
+
+.screen-enter {
+  animation: folio-enter 280ms ease-out both;
+}
+
+@keyframes folio-enter {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.landing-screen {
+  position: relative;
+  width: 100%;
+  min-height: 550px;
+  margin: auto;
+  padding: clamp(42px, 8vh, 78px) clamp(28px, 8vw, 92px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 350px);
+  align-items: center;
+  gap: clamp(34px, 7vw, 86px);
+  overflow: hidden;
+  border: 1px solid var(--gold);
+  outline: 1px solid rgb(168 132 72 / 26%);
+  outline-offset: 5px;
+  background:
+    radial-gradient(ellipse at 25% 44%, rgb(255 251 238 / 76%), transparent 50%),
+    rgb(247 240 223 / 52%);
+  box-shadow: 0 12px 32px rgb(65 45 26 / 7%);
+}
+
+.landing-screen::before,
+.landing-screen::after {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-color: var(--gold);
+  content: "";
+  pointer-events: none;
+}
+
+.landing-screen::before {
+  top: 10px;
+  left: 10px;
+  border-top: 1px solid;
+  border-left: 1px solid;
+}
+
+.landing-screen::after {
+  right: 10px;
+  bottom: 10px;
+  border-right: 1px solid;
+  border-bottom: 1px solid;
+}
+
+.landing-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 470px;
   text-align: center;
 }
 
+.title-emblem {
+  width: 70px;
+  height: 70px;
+  margin: 0 auto 19px;
+  animation: emblem-drift 5s ease-in-out infinite;
+}
+
+.title-emblem svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1;
+}
+
+.title-emblem .emblem-ink {
+  fill: rgb(112 47 57 / 18%);
+  stroke: var(--burgundy);
+}
+
+.title-emblem circle:last-child {
+  fill: var(--burgundy);
+}
+
+@keyframes emblem-drift {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
 .eyebrow {
-  margin: 0 0 8px;
+  margin: 0 0 9px;
   color: var(--burgundy);
   font-weight: 600;
 }
@@ -105,13 +214,544 @@ a {
 h1 {
   margin: 0;
   font-family: "IM Fell English", Georgia, serif;
-  font-size: clamp(34px, 5vw, 52px);
+  font-size: clamp(40px, 5vw, 58px);
   font-weight: 400;
-  line-height: 1.08;
+  line-height: 0.98;
 }
 
-.intro-copy {
+.subtitle {
+  margin: 15px 0 0;
+  color: var(--burgundy);
+  font-size: 19px;
+  font-style: italic;
+}
+
+.landing-description {
+  max-width: 370px;
+  margin: 17px auto 0;
+  color: var(--ink-soft);
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.title-rule {
+  width: min(240px, 75%);
+  height: 1px;
+  margin: 21px auto 13px;
+  position: relative;
+  background: var(--rule);
+}
+
+.title-rule span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  padding: 0 10px;
+  color: var(--gold);
+  background: var(--paper-light);
+  font-size: 17px;
+  transform: translate(-50%, -50%);
+}
+
+.folio-note {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 11px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.folio-note span {
+  padding: 0 5px;
+  color: var(--gold);
+}
+
+.menu-panel {
+  position: relative;
+  z-index: 1;
+  padding: 20px 19px 16px;
+  border: 1px solid var(--rule);
+  background: rgb(247 240 223 / 70%);
+  box-shadow: 0 5px 16px rgb(65 45 26 / 5%);
+}
+
+.menu-heading {
+  margin: 0 0 12px 4px;
+  color: var(--ink-soft);
+  font-size: 10px;
+}
+
+.menu-option {
+  width: 100%;
+  min-height: 49px;
+  padding: 8px 10px;
+  display: grid;
+  grid-template-columns: 25px 1fr 16px;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid transparent;
+  border-bottom-color: rgb(128 94 52 / 20%);
+  color: var(--ink);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font-size: 17px;
+  transition: color 170ms ease, background-color 170ms ease, border-color 170ms ease, padding 170ms ease;
+}
+
+.menu-option:last-of-type {
+  border-bottom-color: transparent;
+}
+
+.menu-option:hover,
+.menu-option:focus-visible {
+  padding-right: 7px;
+  padding-left: 13px;
+  border-color: rgb(168 132 72 / 55%);
+  color: var(--burgundy);
+  background: rgb(255 252 241 / 66%);
+}
+
+.menu-option-primary {
+  margin-bottom: 5px;
+  border-color: var(--burgundy);
+  color: var(--paper-light);
+  background: var(--burgundy);
+}
+
+.menu-option-primary:hover,
+.menu-option-primary:focus-visible {
+  border-color: var(--gold);
+  color: var(--burgundy);
+  background: rgb(255 252 241 / 80%);
+}
+
+.option-icon {
+  color: var(--gold);
+  font-size: 16px;
+  text-align: center;
+}
+
+.menu-option-primary .option-icon {
+  color: var(--gold-light);
+}
+
+.option-arrow {
+  color: var(--gold);
+  opacity: 0;
+  transform: translateX(-3px);
+  transition: opacity 170ms ease, transform 170ms ease;
+}
+
+.menu-option:hover .option-arrow,
+.menu-option:focus-visible .option-arrow {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.menu-footnote {
+  margin: 15px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-style: italic;
+  text-align: center;
+}
+
+.menu-footnote span {
+  padding-right: 4px;
+  color: var(--gold);
+  font-style: normal;
+}
+
+.corner-flourish {
+  position: absolute;
+  color: rgb(112 47 57 / 19%);
+  font-size: 52px;
+  pointer-events: none;
+}
+
+.corner-flourish-left {
+  bottom: 9px;
+  left: 14px;
+  transform: rotate(26deg);
+}
+
+.corner-flourish-right {
+  top: 9px;
+  right: 14px;
+  transform: rotate(206deg);
+}
+
+.content-screen {
+  width: min(100%, 840px);
+  margin: auto;
+  padding: clamp(35px, 6vh, 58px) clamp(24px, 6vw, 64px);
+  border: 1px solid var(--gold);
+  outline: 1px solid rgb(168 132 72 / 24%);
+  outline-offset: 4px;
+  background: rgb(247 240 223 / 62%);
+  box-shadow: 0 12px 32px rgb(65 45 26 / 7%);
+}
+
+.screen-heading {
+  margin-bottom: 28px;
+  text-align: center;
+}
+
+.screen-heading h1,
+.about-panel h1,
+.gameplay-heading h1 {
+  font-size: clamp(34px, 4vw, 46px);
+}
+
+.screen-lede {
   margin: 11px 0 0;
+  color: var(--ink-soft);
+  font-size: 17px;
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.level-card {
+  min-width: 0;
+  min-height: 205px;
+  padding: 17px 10px 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 1px solid var(--rule);
+  color: var(--ink);
+  background: rgb(255 252 241 / 55%);
+  text-align: center;
+}
+
+.level-available {
+  border-color: var(--gold);
+  cursor: pointer;
+  transition: transform 170ms ease, box-shadow 170ms ease, background-color 170ms ease;
+}
+
+.level-available:hover,
+.level-available:focus-visible {
+  transform: translateY(-4px);
+  background: rgb(255 252 241 / 92%);
+  box-shadow: 0 6px 15px rgb(65 45 26 / 10%);
+}
+
+.level-seal {
+  width: 48px;
+  height: 48px;
+  margin-bottom: 12px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+  color: var(--burgundy);
+  background: rgb(168 132 72 / 8%);
+}
+
+.level-seal span {
+  font-family: "IM Fell English", Georgia, serif;
+  font-size: 23px;
+}
+
+.level-number {
+  color: var(--ink-soft);
+  font-size: 9px;
+}
+
+.level-name {
+  margin-top: 8px;
+  font-family: "IM Fell English", Georgia, serif;
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+.level-status {
+  margin-top: auto;
+  padding-top: 12px;
+  color: var(--burgundy);
+  font-size: 12px;
+}
+
+.level-enter {
+  max-height: 0;
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 11px;
+  opacity: 0;
+  transition: max-height 170ms ease, opacity 170ms ease, padding 170ms ease;
+}
+
+.level-available:hover .level-enter,
+.level-available:focus-visible .level-enter {
+  max-height: 20px;
+  padding-top: 5px;
+  opacity: 1;
+}
+
+.level-locked {
+  color: #84796b;
+  background: rgb(120 103 81 / 5%);
+  cursor: not-allowed;
+}
+
+.level-locked .level-seal {
+  border-color: rgb(128 94 52 / 30%);
+  color: #887b69;
+  background: rgb(120 103 81 / 6%);
+}
+
+.level-locked .level-status {
+  color: #817360;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.back-button {
+  min-height: 40px;
+  margin: 25px auto 0;
+  padding: 7px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  color: var(--burgundy);
+  background: transparent;
+  cursor: pointer;
+  font-size: 15px;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.back-button:hover,
+.back-button:focus-visible {
+  border-color: var(--rule);
+  background: rgb(255 252 241 / 55%);
+}
+
+.back-button span {
+  color: var(--gold);
+}
+
+.instruction-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 26px;
+}
+
+.instruction-item {
+  min-height: 82px;
+  padding: 13px 0;
+  display: grid;
+  grid-template-columns: 38px 1fr;
+  align-items: start;
+  gap: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.instruction-mark {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgb(168 132 72 / 58%);
+  border-radius: 50%;
+  color: var(--burgundy);
+  font-size: 18px;
+}
+
+.instruction-item h2,
+.setting-row h2 {
+  margin: 0;
+  color: var(--burgundy);
+  font-family: "IM Fell English", Georgia, serif;
+  font-size: 19px;
+  font-weight: 400;
+}
+
+.instruction-item p,
+.setting-row p {
+  margin: 4px 0 0;
+  color: var(--ink-soft);
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.settings-panel {
+  max-width: 590px;
+  margin: 0 auto;
+  padding: 0 18px;
+  border: 1px solid var(--rule);
+  background: rgb(255 252 241 / 44%);
+}
+
+.setting-row {
+  min-height: 82px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.setting-row:last-child {
+  border-bottom: 0;
+}
+
+.toggle-control {
+  min-width: 86px;
+  padding: 8px 0 8px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  border: 0;
+  color: var(--burgundy);
+  background: transparent;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.toggle-track {
+  width: 38px;
+  height: 21px;
+  padding: 3px;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--gold);
+  border-radius: 12px;
+  background: var(--paper-deep);
+  transition: background-color 170ms ease;
+}
+
+.toggle-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--paper-light);
+  box-shadow: 0 1px 3px rgb(56 41 31 / 25%);
+  transition: transform 170ms ease;
+}
+
+.toggle-control[aria-checked="true"] .toggle-track {
+  background: var(--burgundy);
+}
+
+.toggle-control[aria-checked="true"] .toggle-thumb {
+  transform: translateX(17px);
+}
+
+.toggle-control:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.settings-note {
+  margin: 13px 0 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  text-align: center;
+}
+
+.about-panel {
+  max-width: 570px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.about-emblem {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 17px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+  color: var(--burgundy);
+  font-size: 30px;
+}
+
+.about-subtitle {
+  margin: 9px 0 0;
+  color: var(--burgundy);
+  font-size: 18px;
+  font-style: italic;
+}
+
+.about-copy {
+  max-width: 470px;
+  margin: 22px auto;
+  color: var(--ink-soft);
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.about-details {
+  max-width: 410px;
+  margin: 0 auto;
+  border-top: 1px solid var(--rule);
+}
+
+.about-details div {
+  padding: 11px 6px;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+}
+
+.about-details dt {
+  color: var(--ink-soft);
+}
+
+.about-details dd {
+  margin: 0;
+  color: var(--burgundy);
+}
+
+.about-flourish {
+  display: block;
+  margin-top: 15px;
+  color: var(--gold);
+  font-size: 24px;
+}
+
+.gameplay-screen {
+  width: 100%;
+  max-width: 930px;
+  margin: auto;
+  padding: 30px 0 20px;
+}
+
+.gameplay-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.gameplay-heading h1 {
+  line-height: 1.1;
+}
+
+.gameplay-heading .eyebrow {
+  margin-bottom: 5px;
+}
+
+.gameplay-back {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.gameplay-intro {
+  margin: 12px 0 23px;
   color: var(--ink-soft);
   font-size: 17px;
 }
@@ -173,40 +813,14 @@ h1 {
   font-size: 16px;
 }
 
-.folio-button {
-  min-height: 40px;
-  padding: 8px 14px;
-  display: inline-flex;
-  align-items: center;
-  gap: 15px;
-  border: 1px solid var(--burgundy);
-  border-radius: 2px;
-  color: var(--paper-light);
-  background: var(--burgundy);
-  cursor: pointer;
-  font-size: 15px;
-  transition: color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
-}
-
-.folio-button:hover {
+.game-state-label {
   color: var(--burgundy);
-  background: transparent;
-  box-shadow: 0 2px 8px rgb(56 41 31 / 10%);
+  font-size: 13px;
+  white-space: nowrap;
 }
 
-.folio-button:focus-visible,
-.wordmark:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 4px;
-}
-
-.button-arrow {
-  color: var(--gold-light);
-  transition: transform 160ms ease;
-}
-
-.folio-button:hover .button-arrow {
-  transform: translateX(3px);
+.game-state-label span {
+  color: var(--gold);
 }
 
 .page-footer {
@@ -222,9 +836,39 @@ h1 {
   letter-spacing: 0;
 }
 
-@media (max-width: 560px) {
+button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+#game-ui.animations-disabled *,
+#game-ui.animations-disabled *::before,
+#game-ui.animations-disabled *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (max-width: 760px) {
+  .landing-screen {
+    grid-template-columns: minmax(0, 1fr) minmax(245px, 310px);
+    gap: 25px;
+    padding-right: 38px;
+    padding-left: 38px;
+  }
+
+  .level-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .level-card {
+    min-height: 180px;
+  }
+}
+
+@media (max-width: 620px) {
   .folio-shell {
     width: min(100% - 32px, 1024px);
+    min-height: 100svh;
     padding-top: 18px;
   }
 
@@ -243,14 +887,96 @@ h1 {
     text-align: right;
   }
 
-  .intro {
-    padding-bottom: 20px;
+  .landing-screen {
+    min-height: initial;
+    margin: 13px 0;
+    padding: 34px 22px 26px;
+    grid-template-columns: 1fr;
+    gap: 26px;
   }
 
-  .intro-copy {
-    max-width: 300px;
-    margin-right: auto;
-    margin-left: auto;
+  .title-emblem {
+    width: 58px;
+    height: 58px;
+    margin-bottom: 14px;
+  }
+
+  h1 {
+    font-size: clamp(42px, 12vw, 56px);
+  }
+
+  .landing-description {
+    max-width: 340px;
+    font-size: 16px;
+  }
+
+  .menu-panel {
+    width: min(100%, 360px);
+    margin: 0 auto;
+    padding: 15px 13px 13px;
+  }
+
+  .menu-option {
+    min-height: 46px;
+    font-size: 16px;
+  }
+
+  .content-screen {
+    margin: 14px 0;
+    padding: 32px 20px;
+  }
+
+  .level-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .level-card {
+    min-height: 175px;
+  }
+
+  .instruction-list {
+    grid-template-columns: 1fr;
+  }
+
+  .setting-row {
+    min-height: 78px;
+    gap: 8px;
+  }
+
+  .setting-row h2 {
+    font-size: 18px;
+  }
+
+  .setting-row p {
+    max-width: 220px;
+    font-size: 14px;
+  }
+
+  .toggle-control {
+    min-width: 78px;
+  }
+
+  .gameplay-screen {
+    padding-top: 24px;
+  }
+
+  .gameplay-heading {
+    align-items: flex-start;
+  }
+
+  .gameplay-heading h1 {
+    max-width: 250px;
+    font-size: 34px;
+  }
+
+  .gameplay-back {
+    margin-top: 3px;
+    padding-right: 0;
+    font-size: 13px;
+  }
+
+  .gameplay-intro {
     font-size: 16px;
   }
 
@@ -266,10 +992,40 @@ h1 {
   }
 }
 
+@media (max-width: 390px) {
+  .folio-shell {
+    width: min(100% - 24px, 1024px);
+  }
+
+  .landing-screen {
+    padding-right: 15px;
+    padding-left: 15px;
+  }
+
+  .content-screen {
+    padding-right: 15px;
+    padding-left: 15px;
+  }
+
+  .level-grid {
+    gap: 7px;
+  }
+
+  .level-card {
+    padding-right: 6px;
+    padding-left: 6px;
+  }
+
+  .level-name {
+    font-size: 16px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
+    animation-duration: 0.01ms !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }

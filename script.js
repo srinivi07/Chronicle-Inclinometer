@@ -11,15 +11,25 @@ class GameState {
     this.levelCount = GAME_CONFIG.levelCount;
     this.actionsPerGravityTurn = GAME_CONFIG.actionsPerGravityTurn;
     this.gravityRotationSteps = GAME_CONFIG.gravityQuarterTurns;
-    this.scene = "title";
-    this.levelIndex = 0;
+    this.scene = "menu";
+    this.levelIndex = -1;
+    this.unlockedLevels = 1;
     this.actionCount = 0;
     this.gravityQuarterTurns = 0;
     this.loads = [];
-  }
+  }  
 
-  openFolio() {
-    this.scene = "folio";
+  startLevel(levelIndex) {
+    if (!Number.isInteger(levelIndex) || levelIndex < 0 || levelIndex >= this.unlockedLevels) {
+      return false;
+    }
+
+    this.scene = "gameplay";
+    this.levelIndex = levelIndex;
+    this.actionCount = 0;
+    this.gravityQuarterTurns = 0;
+    this.loads = [];
+    return true;
   }
 }
 
@@ -179,7 +189,8 @@ class FolioRenderer {
 }
 
 class Game {
-  constructor(canvas, message, openButton) {
+  constructor(app, canvas) {
+    this.app = app;
     this.canvas = canvas;
     this.context = canvas.getContext("2d");
     if (!this.context) {
@@ -188,18 +199,138 @@ class Game {
 
     this.state = new GameState();
     this.renderer = new FolioRenderer(this.context);
-    this.message = message;
-    this.openButton = openButton;
+    this.screenPanels = new Map(
+      Array.from(this.app.querySelectorAll("[data-screen-panel]"), (panel) => [panel.dataset.screenPanel, panel])
+    );
+    this.preferences = this.loadPreferences();
     this.width = 0;
     this.height = 0;
     this.pixelRatio = 1;
     this.frameRequest = null;
     this.resizeObserver = new ResizeObserver(() => this.resize());
 
-    this.openButton.addEventListener("click", () => this.openFolio());
+    this.app.addEventListener("click", (event) => this.handleClick(event));
     this.resizeObserver.observe(this.canvas);
+    this.updatePreferenceControls();
+    this.showScreen("menu", false);
     this.resize();
     this.frameRequest = requestAnimationFrame((time) => this.frame(time));
+  }
+
+  loadPreferences() {
+    const defaults = {
+      soundEffects: true,
+      backgroundMusic: true,
+      animations: true,
+    };
+
+    try {
+      const saved = window.localStorage.getItem("gravity-of-ink-settings");
+      if (!saved) return defaults;
+
+      const parsed = JSON.parse(saved);
+      for (const key of Object.keys(defaults)) {
+        if (typeof parsed[key] === "boolean") {
+          defaults[key] = parsed[key];
+        }
+      }
+    } catch (error) {
+      console.error("Could not load saved game settings.", error);
+    }
+
+    return defaults;
+  }
+
+  savePreferences() {
+    try {
+      window.localStorage.setItem("gravity-of-ink-settings", JSON.stringify(this.preferences));
+      const message = this.app.querySelector("#settings-message");
+      if (message) message.textContent = "Preferences are saved on this device.";
+    } catch (error) {
+      console.error("Could not save game settings.", error);
+      const message = this.app.querySelector("#settings-message");
+      if (message) message.textContent = "Settings changed, but could not be saved in this browser.";
+    }
+  }
+
+  updatePreferenceControls() {
+    for (const [setting, enabled] of Object.entries(this.preferences)) {
+      const control = this.app.querySelector(`[data-setting="${setting}"]`);
+      if (!control) continue;
+
+      control.setAttribute("aria-checked", String(enabled));
+      const stateLabel = control.querySelector(".toggle-state");
+      if (stateLabel) stateLabel.textContent = enabled ? "ON" : "OFF";
+    }
+
+    this.app.classList.toggle("animations-disabled", !this.preferences.animations);
+  }
+
+  handleClick(event) {
+    if (!(event.target instanceof Element)) return;
+    const control = event.target.closest("[data-action], [data-screen], [data-setting], [data-level]");
+    if (!(control instanceof HTMLButtonElement) || !this.app.contains(control)) return;
+
+    if (control.dataset.screen) {
+      this.showScreen(control.dataset.screen);
+      return;
+    }
+
+    if (control.dataset.action === "begin") {
+      this.startLevel(0);
+    } else if (control.dataset.action === "back") {
+      this.showScreen("menu");
+    } else if (control.dataset.setting) {
+      this.toggleSetting(control.dataset.setting);
+    } else if (control.dataset.level !== undefined) {
+      this.startLevel(Number(control.dataset.level));
+    }
+  }
+
+  toggleSetting(setting) {
+    if (!Object.hasOwn(this.preferences, setting)) return;
+    this.preferences[setting] = !this.preferences[setting];
+    this.updatePreferenceControls();
+    this.savePreferences();
+  }
+
+  showScreen(screen, focusHeading = true) {
+    const nextPanel = this.screenPanels.get(screen);
+    if (!nextPanel) {
+      console.error(`Cannot navigate to unknown game screen: ${screen}`);
+      return;
+    }
+
+    for (const [name, panel] of this.screenPanels) {
+      panel.classList.remove("screen-enter");
+      panel.hidden = name !== screen;
+    }
+
+    this.state.scene = screen;
+    nextPanel.classList.add("screen-enter");
+
+    if (focusHeading) {
+      const heading = nextPanel.querySelector("h1");
+      if (heading) {
+        heading.setAttribute("tabindex", "-1");
+        heading.focus({ preventScroll: true });
+      }
+    }
+
+    if (screen === "gameplay") this.resize();
+  }
+
+  startLevel(levelIndex) {
+    if (!this.state.startLevel(levelIndex)) return;
+
+    const levelNames = ["The First Balance", "The Crooked Path", "Weight of Secrets", "Turning Gravity", "The Final Manuscript"];
+    const levelNumber = String(levelIndex + 1).padStart(2, "0");
+    this.app.querySelector("#gameplay-title").textContent = levelNames[levelIndex];
+    this.app.querySelector("#gameplay-folio").textContent = `Folio ${["I", "II", "III", "IV", "V"][levelIndex]}`;
+    this.app.querySelector("#canvas-level-number").textContent = `NO. ${levelNumber}`;
+    this.app.querySelector("#gameplay-message").textContent =
+      "Your first folio is open. The path awaits its first mark.";
+    this.showScreen("gameplay");
   }
 
   resize() {
@@ -215,30 +346,23 @@ class Game {
     this.renderer.render(this.width, this.height);
   }
 
-  openFolio() {
-    if (this.state.scene !== "title") return;
-    this.state.openFolio();
-    this.message.textContent = "Folio I is open. The first challenge will arrive in a later chapter.";
-    this.openButton.disabled = true;
-    this.openButton.querySelector("span:first-child").textContent = "Folio opened";
-  }
-
   frame(time) {
-    this.renderer.render(this.width, this.height, time);
+    if (this.width > 0 && this.height > 0) {
+      this.renderer.render(this.width, this.height, time);
+    }
     this.frameRequest = requestAnimationFrame((nextTime) => this.frame(nextTime));
   }
 }
 
 function initializeGame() {
+  const app = document.querySelector("#game-ui");
   const canvas = document.querySelector("#game-canvas");
-  const message = document.querySelector("#folio-message");
-  const openButton = document.querySelector("#open-folio");
 
-  if (!(canvas instanceof HTMLCanvasElement) || !message || !(openButton instanceof HTMLButtonElement)) {
+  if (!(app instanceof HTMLElement) || !(canvas instanceof HTMLCanvasElement)) {
     throw new Error("The game interface could not be initialized: required page elements are missing.");
   }
 
-  return new Game(canvas, message, openButton);
+  return new Game(app, canvas);
 }
 
 window.addEventListener("DOMContentLoaded", initializeGame, { once: true });

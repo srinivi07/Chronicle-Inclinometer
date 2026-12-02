@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#eee3c8">
     <meta
       name="description"
-      content="A quiet puzzle of balance, gravity, and illuminated manuscript craft."
+      content="The Gravity of Ink: an illuminated balancing adventure through a world of parchment and gravity."
     >
-    <title>The Inclinometer — A Manuscript Puzzle</title>
+    <title>The Gravity of Ink — An Illuminated Balancing Adventure</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
@@ -19,49 +19,205 @@
     <script src="script.js" defer></script>
   </head>
   <body>
-    <main class="folio-shell">
+    <main class="folio-shell" id="game-ui">
       <header class="masthead">
-        <a class="wordmark" href="./" aria-label="The Inclinometer home">
+        <button class="wordmark" type="button" data-screen="menu" aria-label="Return to the main menu">
           <span class="wordmark-mark" aria-hidden="true">✦</span>
-          <span>The Inclinometer</span>
-        </a>
+          <span>The Gravity of Ink</span>
+        </button>
         <p class="edition">A study in balance <span aria-hidden="true">·</span> Folio I</p>
       </header>
 
-      <section class="intro" aria-labelledby="page-title">
-        <p class="eyebrow">An illuminated puzzle</p>
-        <h1 id="page-title">The quiet art of balance</h1>
-        <p class="intro-copy">
-          Set your eye to the measure. A new manuscript awaits its first mark.
-        </p>
-      </section>
-
-      <section class="game-frame" aria-label="Game folio">
-        <div class="frame-rule" aria-hidden="true"></div>
-        <div class="canvas-wrap">
-          <canvas
-            id="game-canvas"
-            role="img"
-            aria-label="An illustrated parchment folio with a winding mountain path and an inclinometer"
-          >
-            Your browser does not support the HTML canvas. Please use a modern browser.
-          </canvas>
-          <div class="canvas-caption" aria-hidden="true">
-            <span>THE MOUNTAIN PASS</span>
-            <span>NO. 01</span>
+      <div class="screen-stage">
+        <section class="screen landing-screen" id="screen-menu" data-screen-panel="menu" aria-labelledby="page-title">
+          <div class="landing-copy">
+            <div class="title-emblem" aria-hidden="true">
+              <svg viewBox="0 0 96 96">
+                <circle cx="48" cy="48" r="37"></circle>
+                <circle cx="48" cy="48" r="31"></circle>
+                <path d="M48 18v60M18 48h60M28 28l40 40M68 28 28 68"></path>
+                <path class="emblem-ink" d="m48 28 5 15 15 5-15 5-5 15-5-15-15-5 15-5z"></path>
+                <circle cx="48" cy="48" r="3"></circle>
+              </svg>
+            </div>
+            <p class="eyebrow">A puzzle adventure in five folios</p>
+            <h1 id="page-title">The Gravity<br>of Ink</h1>
+            <p class="subtitle">An Illuminated Balancing Adventure</p>
+            <p class="landing-description">
+              Across a world written in ink, find your footing, read the measure, and let every careful step tell a story.
+            </p>
+            <div class="title-rule" aria-hidden="true"><span>❧</span></div>
+            <p class="folio-note">A manuscript of measure &amp; wonder <span>✦</span> Folio I</p>
           </div>
-        </div>
-        <div class="frame-rule" aria-hidden="true"></div>
-        <div class="folio-footer">
-          <p id="folio-message" class="folio-message" aria-live="polite">
-            The first folio is prepared.
-          </p>
-          <button id="open-folio" class="folio-button" type="button">
-            <span>Open the folio</span>
-            <span class="button-arrow" aria-hidden="true">→</span>
-          </button>
-        </div>
-      </section>
+
+          <nav class="menu-panel" aria-label="Main menu">
+            <p class="menu-heading">Turn the page</p>
+            <button class="menu-option menu-option-primary" type="button" data-action="begin">
+              <span class="option-icon" aria-hidden="true">✧</span>
+              <span>Begin Adventure</span>
+              <span class="option-arrow" aria-hidden="true">→</span>
+            </button>
+            <button class="menu-option" type="button" data-screen="levels">
+              <span class="option-icon" aria-hidden="true">Ⅰ</span>
+              <span>Explore Levels</span>
+              <span class="option-arrow" aria-hidden="true">→</span>
+            </button>
+            <button class="menu-option" type="button" data-screen="instructions">
+              <span class="option-icon" aria-hidden="true">⌖</span>
+              <span>Game Instructions</span>
+              <span class="option-arrow" aria-hidden="true">→</span>
+            </button>
+            <button class="menu-option" type="button" data-screen="settings">
+              <span class="option-icon" aria-hidden="true">⚙</span>
+              <span>Settings</span>
+              <span class="option-arrow" aria-hidden="true">→</span>
+            </button>
+            <button class="menu-option" type="button" data-screen="about">
+              <span class="option-icon" aria-hidden="true">❧</span>
+              <span>About the Game</span>
+              <span class="option-arrow" aria-hidden="true">→</span>
+            </button>
+            <p class="menu-footnote"><span aria-hidden="true">✦</span> Take your time. The ink remembers.</p>
+          </nav>
+          <span class="corner-flourish corner-flourish-left" aria-hidden="true">❧</span>
+          <span class="corner-flourish corner-flourish-right" aria-hidden="true">❧</span>
+        </section>
+
+        <section class="screen content-screen" id="screen-levels" data-screen-panel="levels" aria-labelledby="levels-title" hidden>
+          <div class="screen-heading">
+            <p class="eyebrow">Choose your folio</p>
+            <h1 id="levels-title">The Five Chapters</h1>
+            <p class="screen-lede">Each page holds a new passage through the manuscript.</p>
+          </div>
+          <div class="level-grid">
+            <button class="level-card level-available" type="button" data-level="0">
+              <span class="level-seal" aria-hidden="true"><span>Ⅰ</span></span>
+              <span class="level-number">Folio I</span>
+              <span class="level-name">The First Balance</span>
+              <span class="level-status">Available to play</span>
+              <span class="level-enter" aria-hidden="true">Begin this chapter →</span>
+            </button>
+            <button class="level-card level-locked" type="button" data-level="1" disabled aria-label="Level 2, The Crooked Path, locked">
+              <span class="level-seal" aria-hidden="true"><span>Ⅱ</span></span>
+              <span class="level-number">Folio II</span>
+              <span class="level-name">The Crooked Path</span>
+              <span class="level-status"><span aria-hidden="true">⌑</span> Sealed</span>
+            </button>
+            <button class="level-card level-locked" type="button" data-level="2" disabled aria-label="Level 3, Weight of Secrets, locked">
+              <span class="level-seal" aria-hidden="true"><span>Ⅲ</span></span>
+              <span class="level-number">Folio III</span>
+              <span class="level-name">Weight of Secrets</span>
+              <span class="level-status"><span aria-hidden="true">⌑</span> Sealed</span>
+            </button>
+            <button class="level-card level-locked" type="button" data-level="3" disabled aria-label="Level 4, Turning Gravity, locked">
+              <span class="level-seal" aria-hidden="true"><span>Ⅳ</span></span>
+              <span class="level-number">Folio IV</span>
+              <span class="level-name">Turning Gravity</span>
+              <span class="level-status"><span aria-hidden="true">⌑</span> Sealed</span>
+            </button>
+            <button class="level-card level-locked" type="button" data-level="4" disabled aria-label="Level 5, The Final Manuscript, locked">
+              <span class="level-seal" aria-hidden="true"><span>Ⅴ</span></span>
+              <span class="level-number">Folio V</span>
+              <span class="level-name">The Final Manuscript</span>
+              <span class="level-status"><span aria-hidden="true">⌑</span> Sealed</span>
+            </button>
+          </div>
+          <button class="back-button" type="button" data-action="back"><span aria-hidden="true">←</span> Back to main menu</button>
+        </section>
+
+        <section class="screen content-screen" id="screen-instructions" data-screen-panel="instructions" aria-labelledby="instructions-title" hidden>
+          <div class="screen-heading">
+            <p class="eyebrow">A reader's guide</p>
+            <h1 id="instructions-title">The Art of the Measure</h1>
+            <p class="screen-lede">A few principles for the road ahead.</p>
+          </div>
+          <div class="instruction-list">
+            <article class="instruction-item"><span class="instruction-mark" aria-hidden="true">⚖</span><div><h2>Keep your balance</h2><p>Use plumb-bobs to steady your loads as you travel.</p></div></article>
+            <article class="instruction-item"><span class="instruction-mark" aria-hidden="true">⌖</span><div><h2>Read the inclinometer</h2><p>Operate the measuring mechanisms to understand the path's angle.</p></div></article>
+            <article class="instruction-item"><span class="instruction-mark" aria-hidden="true">⌁</span><div><h2>Follow the switchbacks</h2><p>Navigate steep, winding paths one careful step at a time.</p></div></article>
+            <article class="instruction-item"><span class="instruction-mark" aria-hidden="true">◈</span><div><h2>Mind the weight</h2><p>Keep your loads upright; a tipping load can bring your journey to a halt.</p></div></article>
+            <article class="instruction-item"><span class="instruction-mark" aria-hidden="true">↻</span><div><h2>Expect a change in gravity</h2><p>After every fifth player action, gravity turns 90° clockwise.</p></div></article>
+            <article class="instruction-item"><span class="instruction-mark" aria-hidden="true">❧</span><div><h2>Watch the marginalia</h2><p>Fading ink in the margins is a warning. Do not linger too long.</p></div></article>
+          </div>
+          <button class="back-button" type="button" data-action="back"><span aria-hidden="true">←</span> Back to main menu</button>
+        </section>
+
+        <section class="screen content-screen" id="screen-settings" data-screen-panel="settings" aria-labelledby="settings-title" hidden>
+          <div class="screen-heading">
+            <p class="eyebrow">Make the folio your own</p>
+            <h1 id="settings-title">Settings</h1>
+            <p class="screen-lede">Your preferences are kept for your next visit.</p>
+          </div>
+          <div class="settings-panel">
+            <div class="setting-row">
+              <div><h2>Sound Effects</h2><p>Small sounds for actions and discoveries</p></div>
+              <button class="toggle-control" type="button" data-setting="soundEffects" role="switch" aria-checked="true" aria-label="Sound Effects">
+                <span class="toggle-track"><span class="toggle-thumb"></span></span><span class="toggle-state">ON</span>
+              </button>
+            </div>
+            <div class="setting-row">
+              <div><h2>Background Music</h2><p>A quiet score for the journey</p></div>
+              <button class="toggle-control" type="button" data-setting="backgroundMusic" role="switch" aria-checked="true" aria-label="Background Music">
+                <span class="toggle-track"><span class="toggle-thumb"></span></span><span class="toggle-state">ON</span>
+              </button>
+            </div>
+            <div class="setting-row">
+              <div><h2>Animations</h2><p>Gentle movement throughout the folio</p></div>
+              <button class="toggle-control" type="button" data-setting="animations" role="switch" aria-checked="true" aria-label="Animations">
+                <span class="toggle-track"><span class="toggle-thumb"></span></span><span class="toggle-state">ON</span>
+              </button>
+            </div>
+          </div>
+          <p class="settings-note" id="settings-message" aria-live="polite">Preferences are saved on this device.</p>
+          <button class="back-button" type="button" data-action="back"><span aria-hidden="true">←</span> Back to main menu</button>
+        </section>
+
+        <section class="screen content-screen" id="screen-about" data-screen-panel="about" aria-labelledby="about-title" hidden>
+          <div class="about-panel">
+            <div class="about-emblem" aria-hidden="true">✧</div>
+            <p class="eyebrow">An illuminated puzzle adventure</p>
+            <h1 id="about-title">The Gravity of Ink</h1>
+            <p class="about-subtitle">An Illuminated Balancing Adventure</p>
+            <div class="title-rule" aria-hidden="true"><span>❧</span></div>
+            <p class="about-copy">A quiet journey through a world of winding paths, measured balance, and ever-changing gravity. Turn each page with care and discover what the manuscript has written for you.</p>
+            <dl class="about-details">
+              <div><dt>Made with</dt><dd>HTML5 · CSS3 · JavaScript</dd></div>
+              <div><dt>Developer</dt><dd>To be inscribed</dd></div>
+            </dl>
+            <span class="about-flourish" aria-hidden="true">❧</span>
+          </div>
+          <button class="back-button" type="button" data-action="back"><span aria-hidden="true">←</span> Back to main menu</button>
+        </section>
+
+        <section class="screen gameplay-screen" id="screen-gameplay" data-screen-panel="gameplay" aria-labelledby="gameplay-title" hidden>
+          <div class="gameplay-heading">
+            <div><p class="eyebrow" id="gameplay-folio">Folio I</p><h1 id="gameplay-title">The First Balance</h1></div>
+            <button class="back-button gameplay-back" type="button" data-action="back"><span aria-hidden="true">←</span> Main menu</button>
+          </div>
+          <p class="gameplay-intro" id="gameplay-message" aria-live="polite">Your first folio is open. The path awaits its first mark.</p>
+          <div class="game-frame">
+            <div class="frame-rule" aria-hidden="true"></div>
+            <div class="canvas-wrap">
+              <canvas
+                id="game-canvas"
+                role="img"
+                aria-label="An illustrated parchment folio with a winding mountain path and an inclinometer"
+              >
+                Your browser does not support the HTML canvas. Please use a modern browser.
+              </canvas>
+              <div class="canvas-caption" aria-hidden="true">
+                <span>THE MOUNTAIN PASS</span>
+                <span id="canvas-level-number">NO. 01</span>
+              </div>
+            </div>
+            <div class="frame-rule" aria-hidden="true"></div>
+            <div class="folio-footer">
+              <p class="folio-message">A new challenge will be inscribed in a later chapter.</p>
+              <span class="game-state-label"><span aria-hidden="true">✦</span> Folio prepared</span>
+            </div>
+          </div>
+        </section>
+      </div>
 
       <footer class="page-footer">
         <span>Made for patience and a steady hand</span>

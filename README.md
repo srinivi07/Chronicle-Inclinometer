@@ -1,6 +1,6 @@
-# The Inclinometer
+# The Gravity of Ink
 
-A browser-based 2D puzzle game foundation with an illuminated medieval manuscript aesthetic. This phase establishes the responsive canvas, visual shell, and extensible game-state and renderer structure; puzzle mechanics are intentionally not implemented yet.
+A browser-based 2D puzzle adventure foundation with an illuminated medieval manuscript aesthetic. The responsive main menu includes level selection, instructions, settings, and game information. The first folio opens the existing Canvas illustration; puzzle mechanics are intentionally not implemented yet.
 
 ## Run locally
 
@@ -24,5 +24,6 @@ Open `index.html` in a modern browser. No backend, build step, or package instal
 
 - The canvas scales to its displayed size and supports high-density screens.
 - Rendering is kept separate from the `GameState` model and coordinated by `Game`.
-- The state model reserves fields for five levels, action counts, gravity turns, and loads without implementing their mechanics.
-- The animation loop uses `requestAnimationFrame`; the canvas illustration is drawn with the Canvas 2D API.
+- The state model reserves fields for five levels, action counts, gravity turns, and loads without implementing their mechanics. Only the first level is available in this phase.
+- The animation loop uses one `requestAnimationFrame` loop; the canvas illustration is drawn with the Canvas 2D API.
+- Sound, music, and animation preferences are stored in local storage.
