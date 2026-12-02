@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#eee3c8">
+    <meta
+      name="description"
+      content="A quiet puzzle of balance, gravity, and illuminated manuscript craft."
+    >
+    <title>The Inclinometer — A Manuscript Puzzle</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@400;500;600;700&family=IM+Fell+English:ital@0;1&display=swap"
+      rel="stylesheet"
+    >
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <main class="folio-shell">
+      <header class="masthead">
+        <a class="wordmark" href="./" aria-label="The Inclinometer home">
+          <span class="wordmark-mark" aria-hidden="true">✦</span>
+          <span>The Inclinometer</span>
+        </a>
+        <p class="edition">A study in balance <span aria-hidden="true">·</span> Folio I</p>
+      </header>
+
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">An illuminated puzzle</p>
+        <h1 id="page-title">The quiet art of balance</h1>
+        <p class="intro-copy">
+          Set your eye to the measure. A new manuscript awaits its first mark.
+        </p>
+      </section>
+
+      <section class="game-frame" aria-label="Game folio">
+        <div class="frame-rule" aria-hidden="true"></div>
+        <div class="canvas-wrap">
+          <canvas
+            id="game-canvas"
+            role="img"
+            aria-label="An illustrated parchment folio with a winding mountain path and an inclinometer"
+          >
+            Your browser does not support the HTML canvas. Please use a modern browser.
+          </canvas>
+          <div class="canvas-caption" aria-hidden="true">
+            <span>THE MOUNTAIN PASS</span>
+            <span>NO. 01</span>
+          </div>
+        </div>
+        <div class="frame-rule" aria-hidden="true"></div>
+        <div class="folio-footer">
+          <p id="folio-message" class="folio-message" aria-live="polite">
+            The first folio is prepared.
+          </p>
+          <button id="open-folio" class="folio-button" type="button">
+            <span>Open the folio</span>
+            <span class="button-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
+      </section>
+
+      <footer class="page-footer">
+        <span>Made for patience and a steady hand</span>
+        <span class="footer-ornament" aria-hidden="true">❧</span>
+      </footer>
+    </main>
+  </body>
+</html>
