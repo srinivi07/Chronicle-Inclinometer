@@ -204,14 +204,26 @@
               <span class="pause-icon" aria-hidden="true">Ⅱ</span> Pause
             </button>
           </div>
-          <p class="gameplay-intro" id="gameplay-message" aria-live="polite">Your first folio is open. The path awaits its first mark.</p>
+          <p class="gameplay-intro" id="gameplay-message" aria-live="polite">Drag the plumb-bob along the measuring path, or focus the canvas and press Space to move it with the arrow keys.</p>
+          <div class="plumb-bob-hud" role="group" aria-label="Plumb-bob controls">
+            <div class="plumb-bob-readout">
+              <span class="plumb-bob-mark" aria-hidden="true">♢</span>
+              <span class="plumb-bob-readout-copy">
+                <span class="plumb-bob-label">Plumb-bob</span>
+                <span id="plumb-bob-status" aria-live="polite" aria-atomic="true">Ready</span>
+              </span>
+            </div>
+            <p class="plumb-bob-hint">Drag to place <span aria-hidden="true">·</span> Space to select <span aria-hidden="true">·</span> Arrow keys to move</p>
+          </div>
           <div class="game-frame">
             <div class="frame-rule" aria-hidden="true"></div>
             <div class="canvas-wrap">
               <canvas
                 id="game-canvas"
-                role="img"
-                aria-label="An illustrated parchment folio with a winding mountain path and an inclinometer"
+                role="application"
+                tabindex="0"
+                aria-keyshortcuts="Space Enter ArrowLeft ArrowRight ArrowUp ArrowDown"
+                aria-label="Interactive illustrated parchment folio. Select the plumb-bob and move it with the arrow keys."
               >
                 Your browser does not support the HTML canvas. Please use a modern browser.
               </canvas>

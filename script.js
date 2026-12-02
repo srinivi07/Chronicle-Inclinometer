@@ -6,17 +6,47 @@ const GAME_CONFIG = Object.freeze({
   gravityQuarterTurns: 4,
 });
 
+function createPlumbBob(environment) {
+  const position = {
+    x: environment.width * 0.485,
+    y: environment.height * 0.52,
+  };
+
+  return {
+    position,
+    previousPosition: { ...position },
+    radius: 18,
+    isMoving: false,
+    isSelected: false,
+    isHovered: false,
+    movementState: "idle",
+    weight: 1.25,
+    visible: true,
+    active: false,
+    cordAnchor: { x: environment.width * 0.5, y: environment.height * 0.21 },
+    dragOffset: { x: 0, y: 0 },
+    releasedAt: null,
+  };
+}
+
 class GameState {
   constructor() {
     this.levelCount = GAME_CONFIG.levelCount;
     this.actionsPerGravityTurn = GAME_CONFIG.actionsPerGravityTurn;
     this.gravityRotationSteps = GAME_CONFIG.gravityQuarterTurns;
     this.scene = "menu";
+    this.mode = "menu";
     this.levelIndex = -1;
     this.unlockedLevels = 1;
     this.gameRunning = false;
     this.gamePaused = false;
-    this.environment = { width: 1000, height: 560, name: "The Mountain Pass" };
+    this.environment = {
+      width: 1000,
+      height: 560,
+      name: "The Mountain Pass",
+      playableBounds: { left: 55, top: 140, right: 945, bottom: 490 },
+    };
+    this.plumbBob = createPlumbBob(this.environment);
     this.playerPosition = { x: 0.15, y: 0.74 };
     this.objectPositions = {
       start: { x: 0.12, y: 0.74 },
@@ -34,9 +64,12 @@ class GameState {
     }
 
     this.scene = "gameplay";
+    this.mode = "playing";
     this.levelIndex = levelIndex;
     this.gameRunning = true;
     this.gamePaused = false;
+    this.plumbBob = createPlumbBob(this.environment);
+    this.plumbBob.active = true;
     this.actionCount = 0;
     this.gravityQuarterTurns = 0;
     this.loads = [];
@@ -52,7 +85,7 @@ class FolioRenderer {
     this.sceneHeight = environment.height;
   }
 
-  render(width, height, time = 0) {
+  render(width, height, time = 0, plumbBob = null) {
     const ctx = this.context;
     ctx.clearRect(0, 0, width, height);
     this.drawBackground(ctx, width, height);
@@ -71,6 +104,10 @@ class FolioRenderer {
     this.drawEnvironmentalDecorations(ctx);
     this.drawInclinometer(ctx, time);
     this.drawGameplayInterface(ctx);
+    if (plumbBob && plumbBob.visible) {
+      this.drawRope(ctx, plumbBob);
+      this.drawPlumbBob(ctx, plumbBob, time);
+    }
     ctx.restore();
   }
 
@@ -582,6 +619,137 @@ class FolioRenderer {
     ctx.restore();
   }
 
+  drawRope(ctx, plumbBob) {
+    const anchor = plumbBob.cordAnchor;
+    const position = plumbBob.position;
+    const endY = position.y - plumbBob.radius * 1.12;
+    const bend = Math.max(9, Math.abs(position.x - anchor.x) * 0.045);
+    const traceRope = () => {
+      ctx.beginPath();
+      ctx.moveTo(anchor.x, anchor.y);
+      ctx.quadraticCurveTo(
+        (anchor.x + position.x) / 2,
+        anchor.y + bend,
+        position.x,
+        endY
+      );
+    };
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(57, 41, 28, 0.24)";
+    ctx.lineWidth = 4;
+    traceRope();
+    ctx.stroke();
+    ctx.strokeStyle = "#614a31";
+    ctx.lineWidth = 2;
+    traceRope();
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(239, 218, 172, 0.88)";
+    ctx.lineWidth = 0.65;
+    traceRope();
+    ctx.stroke();
+
+    ctx.fillStyle = "#8b6a3e";
+    ctx.strokeStyle = "#513a27";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(anchor.x - 10, anchor.y - 7, 20, 7, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "#a88448";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(anchor.x, anchor.y + 2, 4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawPlumbBob(ctx, plumbBob, time) {
+    const { x, y } = plumbBob.position;
+    const radius = plumbBob.radius;
+    const releaseAge = plumbBob.releasedAt === null ? Infinity : time - plumbBob.releasedAt;
+    const releaseProgress = Math.max(0, Math.min(1, releaseAge / 300));
+    const releaseScale = 1 + Math.sin(releaseProgress * Math.PI) * 0.07;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(releaseScale, releaseScale);
+
+    if (plumbBob.isSelected || plumbBob.isHovered) {
+      ctx.fillStyle = plumbBob.isSelected ? "rgba(193, 165, 111, 0.22)" : "rgba(193, 165, 111, 0.12)";
+      ctx.beginPath();
+      ctx.arc(0, 0, radius + 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = plumbBob.isSelected ? "#a88448" : "rgba(168, 132, 72, 0.72)";
+      ctx.lineWidth = plumbBob.isSelected ? 1.8 : 1.2;
+      ctx.setLineDash(plumbBob.isSelected ? [] : [2, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, radius + 9, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.fillStyle = "rgba(52, 37, 25, 0.2)";
+    ctx.beginPath();
+    ctx.ellipse(2, radius * 1.38, radius * 0.82, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.shadowColor = "rgba(56, 41, 31, 0.32)";
+    ctx.shadowBlur = 7;
+    ctx.shadowOffsetY = 3;
+    const metal = ctx.createLinearGradient(-radius, 0, radius, 0);
+    metal.addColorStop(0, "#79501e");
+    metal.addColorStop(0.23, "#bd8a39");
+    metal.addColorStop(0.48, "#f1d58b");
+    metal.addColorStop(0.67, "#c09140");
+    metal.addColorStop(1, "#70481d");
+    ctx.fillStyle = metal;
+    ctx.strokeStyle = "#4d3827";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(0, -radius * 1.2);
+    ctx.bezierCurveTo(radius * 0.22, -radius * 0.97, radius * 0.77, -radius * 0.72, radius * 0.72, -radius * 0.2);
+    ctx.bezierCurveTo(radius * 0.66, radius * 0.38, radius * 0.3, radius * 0.83, 0, radius * 1.36);
+    ctx.bezierCurveTo(-radius * 0.3, radius * 0.83, -radius * 0.66, radius * 0.38, -radius * 0.72, -radius * 0.2);
+    ctx.bezierCurveTo(-radius * 0.77, -radius * 0.72, -radius * 0.22, -radius * 0.97, 0, -radius * 1.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(255, 239, 190, 0.84)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-radius * 0.43, -radius * 0.48);
+    ctx.quadraticCurveTo(-radius * 0.3, -radius * 0.83, -radius * 0.08, -radius * 0.9);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(79, 53, 27, 0.7)";
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(0, -radius * 0.52);
+    ctx.lineTo(0, radius * 0.84);
+    ctx.moveTo(-radius * 0.34, -radius * 0.1);
+    ctx.quadraticCurveTo(0, radius * 0.04, radius * 0.34, -radius * 0.1);
+    ctx.moveTo(-radius * 0.25, radius * 0.36);
+    ctx.quadraticCurveTo(0, radius * 0.49, radius * 0.25, radius * 0.36);
+    ctx.stroke();
+
+    ctx.fillStyle = "#5f4022";
+    ctx.beginPath();
+    ctx.arc(0, -radius * 1.08, 3.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#f0d48a";
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(0, -radius * 1.08, 3.1, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   drawGameplayInterface(ctx) {
     ctx.save();
     ctx.fillStyle = "rgba(56, 41, 31, 0.66)";
@@ -635,9 +803,17 @@ class Game {
     this.pixelRatio = 1;
     this.frameRequest = null;
     this.lastRenderTime = 0;
+    this.activePointerId = null;
     this.resizeObserver = new ResizeObserver(() => this.resize());
 
     this.app.addEventListener("click", (event) => this.handleClick(event));
+    this.canvas.addEventListener("pointerdown", (event) => this.handlePointerDown(event));
+    this.canvas.addEventListener("pointermove", (event) => this.handlePointerMove(event));
+    this.canvas.addEventListener("pointerleave", () => this.handlePointerLeave());
+    this.canvas.addEventListener("pointerup", (event) => this.handlePointerUp(event));
+    this.canvas.addEventListener("pointercancel", (event) => this.handlePointerUp(event));
+    this.canvas.addEventListener("lostpointercapture", (event) => this.handleLostPointerCapture(event));
+    this.canvas.addEventListener("keydown", (event) => this.handleCanvasKeyDown(event));
     this.resizeObserver.observe(this.canvas);
     this.updatePreferenceControls();
     this.showScreen("menu", false);
@@ -728,6 +904,231 @@ class Game {
     this.savePreferences();
   }
 
+  canInteractWithPlumbBob() {
+    const plumbBob = this.state.plumbBob;
+    return this.state.mode === "playing"
+      && this.state.scene === "gameplay"
+      && this.state.gameRunning
+      && !this.state.gamePaused
+      && plumbBob.active
+      && plumbBob.visible;
+  }
+
+  canvasPointToScene(clientX, clientY) {
+    const bounds = this.canvas.getBoundingClientRect();
+    if (bounds.width === 0 || bounds.height === 0) return null;
+
+    const { width, height } = this.state.environment;
+    const scale = Math.min(bounds.width / width, bounds.height / height);
+    const offsetX = (bounds.width - width * scale) / 2;
+    const offsetY = (bounds.height - height * scale) / 2;
+    return {
+      x: (clientX - bounds.left - offsetX) / scale,
+      y: (clientY - bounds.top - offsetY) / scale,
+    };
+  }
+
+  isPlumbBobHit(point) {
+    const plumbBob = this.state.plumbBob;
+    const dx = point.x - plumbBob.position.x;
+    const dy = point.y - plumbBob.position.y;
+    const hitRadius = plumbBob.radius + 13;
+    return dx * dx + dy * dy <= hitRadius * hitRadius;
+  }
+
+  handlePointerDown(event) {
+    if (
+      !this.canInteractWithPlumbBob()
+      || !event.isPrimary
+      || (event.pointerType === "mouse" && event.button !== 0)
+    ) return;
+
+    const point = this.canvasPointToScene(event.clientX, event.clientY);
+    if (!point || !this.isPlumbBobHit(point)) return;
+
+    event.preventDefault();
+    const plumbBob = this.state.plumbBob;
+    this.activePointerId = event.pointerId;
+    plumbBob.isSelected = true;
+    plumbBob.isMoving = true;
+    plumbBob.movementState = "dragging";
+    plumbBob.dragOffset.x = plumbBob.position.x - point.x;
+    plumbBob.dragOffset.y = plumbBob.position.y - point.y;
+    this.canvas.classList.add("is-plumb-bob-dragging");
+    this.canvas.setPointerCapture(event.pointerId);
+    this.canvas.focus({ preventScroll: true });
+    this.updatePlumbBobHUD("Selected · drag to position");
+    this.requestRender();
+  }
+
+  handlePointerMove(event) {
+    if (!this.canInteractWithPlumbBob()) return;
+
+    if (this.activePointerId !== null) {
+      if (event.pointerId !== this.activePointerId) return;
+      const point = this.canvasPointToScene(event.clientX, event.clientY);
+      if (!point) return;
+      const plumbBob = this.state.plumbBob;
+      this.updatePlumbBobPosition({
+        x: point.x + plumbBob.dragOffset.x,
+        y: point.y + plumbBob.dragOffset.y,
+      });
+      this.requestRender();
+      return;
+    }
+
+    if (event.pointerType === "touch") return;
+    const point = this.canvasPointToScene(event.clientX, event.clientY);
+    if (!point) return;
+    const plumbBob = this.state.plumbBob;
+    const isHovered = this.isPlumbBobHit(point);
+    if (plumbBob.isHovered === isHovered) return;
+    plumbBob.isHovered = isHovered;
+    this.canvas.classList.toggle("is-plumb-bob-hovered", isHovered);
+    this.requestRender();
+  }
+
+  handlePointerLeave() {
+    if (this.activePointerId !== null || !this.state.plumbBob.isHovered) return;
+    this.state.plumbBob.isHovered = false;
+    this.canvas.classList.remove("is-plumb-bob-hovered");
+    this.requestRender();
+  }
+
+  handlePointerUp(event) {
+    this.finishPlumbBobInteraction(event.pointerId);
+  }
+
+  handleLostPointerCapture(event) {
+    this.finishPlumbBobInteraction(event.pointerId);
+  }
+
+  finishPlumbBobInteraction(pointerId) {
+    if (this.activePointerId !== pointerId) return;
+
+    const plumbBob = this.state.plumbBob;
+    this.activePointerId = null;
+    plumbBob.isMoving = false;
+    plumbBob.isSelected = false;
+    plumbBob.movementState = "resting";
+    plumbBob.releasedAt = performance.now();
+    this.canvas.classList.remove("is-plumb-bob-dragging");
+    this.updatePlumbBobHUD("Position set");
+    if (this.canvas.hasPointerCapture(pointerId)) {
+      this.canvas.releasePointerCapture(pointerId);
+    }
+    this.requestRender();
+  }
+
+  cancelPlumbBobInteraction() {
+    const pointerId = this.activePointerId;
+    const plumbBob = this.state.plumbBob;
+    this.activePointerId = null;
+    plumbBob.isMoving = false;
+    plumbBob.isSelected = false;
+    plumbBob.isHovered = false;
+    plumbBob.movementState = "idle";
+    plumbBob.releasedAt = null;
+    this.canvas.classList.remove("is-plumb-bob-dragging", "is-plumb-bob-hovered");
+    if (pointerId !== null && this.canvas.hasPointerCapture(pointerId)) {
+      this.canvas.releasePointerCapture(pointerId);
+    }
+  }
+
+  updatePlumbBobPosition(position) {
+    const plumbBob = this.state.plumbBob;
+    const bounds = this.state.environment.playableBounds;
+    const radius = plumbBob.radius;
+    const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
+
+    plumbBob.previousPosition.x = plumbBob.position.x;
+    plumbBob.previousPosition.y = plumbBob.position.y;
+    plumbBob.position.x = clamp(position.x, bounds.left + radius, bounds.right - radius);
+    plumbBob.position.y = clamp(position.y, bounds.top + radius * 1.3, bounds.bottom - radius * 1.4);
+  }
+
+  handleCanvasKeyDown(event) {
+    if (!this.canInteractWithPlumbBob()) return;
+    const plumbBob = this.state.plumbBob;
+
+    if (event.code === "Space" || event.key === "Enter") {
+      if (event.repeat) return;
+      event.preventDefault();
+      if (plumbBob.isSelected && plumbBob.movementState === "keyboard") {
+        plumbBob.isMoving = false;
+        plumbBob.isSelected = false;
+        plumbBob.movementState = "resting";
+        plumbBob.releasedAt = performance.now();
+        this.updatePlumbBobHUD("Position set");
+      } else {
+        plumbBob.isMoving = true;
+        plumbBob.isSelected = true;
+        plumbBob.movementState = "keyboard";
+        this.updatePlumbBobHUD("Selected · use arrow keys, Enter to place");
+      }
+      this.requestRender();
+      return;
+    }
+
+    const directions = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    };
+    const direction = directions[event.key];
+    if (!direction) return;
+    event.preventDefault();
+    if (!plumbBob.isSelected || plumbBob.movementState !== "keyboard") {
+      this.updatePlumbBobHUD("Press Space to select · arrow keys to move");
+      return;
+    }
+
+    const step = event.shiftKey ? 22 : 10;
+    this.updatePlumbBobPosition({
+      x: plumbBob.position.x + direction[0] * step,
+      y: plumbBob.position.y + direction[1] * step,
+    });
+    this.requestRender();
+  }
+
+  updatePlumbBobHUD(status = null) {
+    const plumbBob = this.state.plumbBob;
+    const statusElement = this.app.querySelector("#plumb-bob-status");
+    const readout = this.app.querySelector(".plumb-bob-readout");
+    if (!statusElement || !readout) return;
+
+    if (!status) {
+      status = plumbBob.isSelected
+        ? plumbBob.movementState === "keyboard" ? "Selected · arrow keys" : "Dragging"
+        : this.state.gamePaused ? "Paused" : "Ready";
+    }
+    statusElement.textContent = status;
+    readout.classList.toggle("is-selected", plumbBob.isSelected);
+  }
+
+  requestRender() {
+    if (!this.canInteractWithPlumbBob()) return;
+    if (this.preferences.animations) {
+      this.scheduleFrame();
+    } else {
+      this.renderCurrentFrame(0);
+    }
+  }
+
+  renderCurrentFrame(time) {
+    if (
+      this.width === 0
+      || this.height === 0
+      || this.state.scene !== "gameplay"
+      || !this.state.gameRunning
+      || this.state.gamePaused
+    ) return;
+
+    this.lastRenderTime = time;
+    this.renderer.render(this.width, this.height, time, this.state.plumbBob);
+  }
+
   showScreen(screen, focusHeading = true) {
     const nextPanel = this.screenPanels.get(screen);
     if (!nextPanel) {
@@ -738,6 +1139,8 @@ class Game {
     if (screen !== "gameplay") {
       this.state.gameRunning = false;
       this.state.gamePaused = false;
+      this.cancelPlumbBobInteraction();
+      this.state.plumbBob.active = false;
       if (this.frameRequest !== null) {
         cancelAnimationFrame(this.frameRequest);
         this.frameRequest = null;
@@ -751,6 +1154,7 @@ class Game {
     }
 
     this.state.scene = screen;
+    this.state.mode = screen === "levels" ? "level_select" : screen === "gameplay" ? "playing" : "menu";
     nextPanel.classList.add("screen-enter");
 
     if (focusHeading) {
@@ -770,7 +1174,11 @@ class Game {
   setPaused(paused) {
     if (this.state.scene !== "gameplay" || !this.state.gameRunning) return;
     this.state.gamePaused = paused;
+    this.state.mode = paused ? "paused" : "playing";
+    if (paused) this.cancelPlumbBobInteraction();
+    this.state.plumbBob.active = !paused;
     this.updatePauseOverlay();
+    this.updatePlumbBobHUD(paused ? "Paused" : null);
     if (paused) {
       if (this.frameRequest !== null) {
         cancelAnimationFrame(this.frameRequest);
@@ -806,7 +1214,8 @@ class Game {
     this.app.querySelector("#gameplay-folio").textContent = `LEVEL ${romanNumerals[levelIndex]}`;
     this.app.querySelector("#canvas-level-number").textContent = `NO. ${levelNumber}`;
     this.app.querySelector("#gameplay-message").textContent =
-      "Your first folio is open. The path awaits its first mark.";
+      "Drag the plumb-bob along the measuring path, or focus the canvas and press Space to move it with the arrow keys.";
+    this.updatePlumbBobHUD();
     this.updatePauseOverlay();
     this.showScreen("gameplay");
   }
@@ -825,7 +1234,8 @@ class Game {
       this.renderer.render(
         this.width,
         this.height,
-        this.preferences.animations ? this.lastRenderTime : 0
+        this.preferences.animations ? this.lastRenderTime : 0,
+        this.state.plumbBob
       );
     }
   }
@@ -841,7 +1251,12 @@ class Game {
     ) return;
 
     this.lastRenderTime = time;
-    this.renderer.render(this.width, this.height, this.preferences.animations ? time : 0);
+    this.renderer.render(
+      this.width,
+      this.height,
+      this.preferences.animations ? time : 0,
+      this.state.plumbBob
+    );
     this.scheduleFrame();
   }
 }

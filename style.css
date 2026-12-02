@@ -799,9 +799,72 @@ h1 {
 }
 
 .gameplay-intro {
-  margin: 12px 0 23px;
+  margin: 12px 0 13px;
   color: var(--ink-soft);
   font-size: 17px;
+}
+
+.plumb-bob-hud {
+  min-height: 48px;
+  margin-bottom: 16px;
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  background: rgb(255 250 235 / 42%);
+}
+
+.plumb-bob-readout {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 0 0 auto;
+}
+
+.plumb-bob-mark {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+  color: var(--burgundy);
+  font-size: 17px;
+  transition: box-shadow 180ms ease, color 180ms ease;
+}
+
+.plumb-bob-readout.is-selected .plumb-bob-mark {
+  color: var(--gold);
+  box-shadow: 0 0 0 3px rgb(168 132 72 / 15%);
+}
+
+.plumb-bob-readout-copy {
+  display: grid;
+  gap: 1px;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.plumb-bob-label {
+  color: var(--burgundy);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.plumb-bob-hint {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+  text-align: right;
+}
+
+.plumb-bob-hint span {
+  padding: 0 3px;
+  color: var(--gold);
 }
 
 .game-frame {
@@ -923,6 +986,21 @@ h1 {
   display: block;
   width: 100%;
   height: clamp(270px, 44vw, 440px);
+  touch-action: none;
+  cursor: default;
+}
+
+#game-canvas.is-plumb-bob-hovered {
+  cursor: grab;
+}
+
+#game-canvas.is-plumb-bob-dragging {
+  cursor: grabbing;
+}
+
+#game-canvas:focus-visible {
+  outline: 2px solid var(--burgundy);
+  outline-offset: -4px;
 }
 
 .canvas-caption {
@@ -1151,6 +1229,18 @@ button:focus-visible {
 
   .gameplay-intro {
     font-size: 16px;
+  }
+
+  .plumb-bob-hud {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 13px;
+  }
+
+  .plumb-bob-hint {
+    font-size: 11px;
+    text-align: left;
   }
 
   .folio-footer {
