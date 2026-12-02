@@ -20,6 +20,21 @@ const INITIAL_PATH_SEGMENT = 3;
 const PATH_HIT_RADIUS = 42;
 const NEEDLE_TRANSITION_MS = 260;
 const LEVEL_ANGLE_TOLERANCE = 5;
+const BALANCE_THRESHOLDS = Object.freeze({
+  stableMoment: 30,
+  stableRecoveryMoment: 22,
+  criticalMoment: 105,
+  criticalRecoveryMoment: 82,
+});
+const BALANCE_SLOPE_BIAS_DISTANCE = 16;
+const BALANCE_INDICATOR_RANGE = 160;
+const BOB_MOVEMENT = Object.freeze({
+  spring: 90,
+  damping: 20,
+  maxSpeed: 720,
+  snapDistance: 0.3,
+  snapSpeed: 3,
+});
 
 function clampValue(value, minimum, maximum) {
   return Math.min(maximum, Math.max(minimum, value));
@@ -103,6 +118,119 @@ function findNearestPathSegment(point, segments) {
   return nearest;
 }
 
+function createBalancePhysics(environment) {
+  const supportPoint = {
+    x: environment.width * 0.5,
+    y: environment.height * 0.52,
+  };
+  return {
+    supportPoint,
+    gravityDirection: { x: 0, y: 1 },
+    thresholds: { ...BALANCE_THRESHOLDS },
+    slopeBiasDistance: BALANCE_SLOPE_BIAS_DISTANCE,
+    totalWeight: 0,
+    centerOfMass: { ...supportPoint },
+    leverArm: 0,
+    moment: 0,
+    stability: "STABLE",
+    trend: "steady",
+    message: "Balance maintained.",
+    hasCalculated: false,
+  };
+}
+
+function getBalancingObjects(state) {
+  return [state.plumbBob, ...state.loads].filter((object) =>
+    object.active !== false
+    && Number.isFinite(object.weight)
+    && object.weight > 0
+    && object.position
+    && Number.isFinite(object.position.x)
+    && Number.isFinite(object.position.y)
+  );
+}
+
+function calculateWeightDistribution(objects, fallbackPosition) {
+  let totalWeight = 0;
+  let weightedX = 0;
+  let weightedY = 0;
+
+  for (const object of objects) {
+    totalWeight += object.weight;
+    weightedX += object.position.x * object.weight;
+    weightedY += object.position.y * object.weight;
+  }
+
+  return {
+    totalWeight,
+    centerOfMass: totalWeight > 0
+      ? { x: weightedX / totalWeight, y: weightedY / totalWeight }
+      : { ...fallbackPosition },
+  };
+}
+
+function getBalanceStability(moment, previousStability, thresholds) {
+  const magnitude = Math.abs(moment);
+  if (previousStability === "CRITICAL") {
+    if (magnitude >= thresholds.criticalRecoveryMoment) return "CRITICAL";
+    return magnitude <= thresholds.stableRecoveryMoment ? "STABLE" : "UNSTABLE";
+  }
+  if (previousStability === "UNSTABLE") {
+    if (magnitude >= thresholds.criticalMoment) return "CRITICAL";
+    return magnitude <= thresholds.stableRecoveryMoment ? "STABLE" : "UNSTABLE";
+  }
+  if (magnitude >= thresholds.criticalMoment) return "CRITICAL";
+  return magnitude > thresholds.stableMoment ? "UNSTABLE" : "STABLE";
+}
+
+function calculateBalancePhysics(physics, objects, inclinationDegrees) {
+  const distribution = calculateWeightDistribution(objects, physics.supportPoint);
+  const radians = clampValue(inclinationDegrees, -90, 90) * (Math.PI / 180);
+  const tangent = { x: Math.cos(radians), y: -Math.sin(radians) };
+  const normal = { x: Math.sin(radians), y: Math.cos(radians) };
+  const gravity = physics.gravityDirection;
+  const gravityAlongPath = gravity.x * tangent.x + gravity.y * tangent.y;
+  const gravityIntoPath = Math.max(0, gravity.x * normal.x + gravity.y * normal.y);
+  const offsetX = distribution.centerOfMass.x - physics.supportPoint.x;
+  const offsetY = distribution.centerOfMass.y - physics.supportPoint.y;
+  const leverArm = offsetX * tangent.x + offsetY * tangent.y;
+  const moment = distribution.totalWeight * (
+    leverArm * gravityIntoPath + gravityAlongPath * physics.slopeBiasDistance
+  );
+  const stability = getBalanceStability(moment, physics.stability, physics.thresholds);
+  const previousMagnitude = Math.abs(physics.moment);
+  const nextMagnitude = Math.abs(moment);
+  const trend = !physics.hasCalculated
+    ? "steady"
+    : nextMagnitude < previousMagnitude - 0.25
+      ? "improving"
+      : nextMagnitude > previousMagnitude + 0.25 ? "worsening" : "steady";
+  const message = stability === "CRITICAL"
+    ? "Reposition the weight."
+    : stability === "UNSTABLE"
+      ? trend === "improving"
+        ? "Balance improving."
+        : trend === "worsening" && nextMagnitude >= physics.thresholds.criticalMoment * 0.68
+          ? "Stability decreasing."
+          : trend === "steady" ? "Reposition the weight." : "Weight distribution shifting."
+      : trend === "improving" && physics.stability !== "STABLE"
+        ? "Balance improving."
+        : trend === "worsening" && nextMagnitude > 1
+          ? "Weight distribution shifting."
+          : "Balance maintained.";
+
+  return {
+    totalWeight: distribution.totalWeight,
+    centerOfMass: distribution.centerOfMass,
+    leverArm,
+    moment,
+    stability,
+    trend,
+    message,
+    hasCalculated: true,
+  };
+}
+
 function createPlumbBob(environment) {
   const position = {
     x: environment.width * 0.485,
@@ -112,8 +240,11 @@ function createPlumbBob(environment) {
   return {
     position,
     previousPosition: { ...position },
+    targetPosition: { ...position },
+    velocity: { x: 0, y: 0 },
     radius: 18,
     isMoving: false,
+    isSettling: false,
     isSelected: false,
     isHovered: false,
     movementState: "idle",
@@ -146,6 +277,7 @@ class GameState {
     };
     this.plumbBob = createPlumbBob(this.environment);
     this.inclinometer = createInclinometer();
+    this.balancePhysics = createBalancePhysics(this.environment);
     this.playerPosition = { x: 0.15, y: 0.74 };
     this.objectPositions = {
       start: { x: 0.12, y: 0.74 },
@@ -170,6 +302,7 @@ class GameState {
     this.plumbBob = createPlumbBob(this.environment);
     this.plumbBob.active = true;
     this.inclinometer = createInclinometer();
+    this.balancePhysics = createBalancePhysics(this.environment);
     this.actionCount = 0;
     this.gravityQuarterTurns = 0;
     this.loads = [];
@@ -1223,6 +1356,11 @@ class Game {
     this.activePointerId = event.pointerId;
     plumbBob.isSelected = true;
     plumbBob.isMoving = true;
+    plumbBob.isSettling = false;
+    plumbBob.targetPosition.x = plumbBob.position.x;
+    plumbBob.targetPosition.y = plumbBob.position.y;
+    plumbBob.velocity.x = 0;
+    plumbBob.velocity.y = 0;
     plumbBob.movementState = "dragging";
     plumbBob.dragOffset.x = plumbBob.position.x - point.x;
     plumbBob.dragOffset.y = plumbBob.position.y - point.y;
@@ -1331,14 +1469,76 @@ class Game {
     }
   }
 
-  updatePlumbBobPosition(position) {
+  updatePlumbBobPosition(position, immediate = false) {
     const plumbBob = this.state.plumbBob;
+    const bounds = this.state.environment.playableBounds;
+    const radius = plumbBob.radius;
+    plumbBob.targetPosition.x = clampValue(position.x, bounds.left + radius, bounds.right - radius);
+    plumbBob.targetPosition.y = clampValue(position.y, bounds.top + radius * 1.3, bounds.bottom - radius * 1.4);
+
+    if (immediate || !this.preferences.animations) {
+      plumbBob.previousPosition.x = plumbBob.position.x;
+      plumbBob.previousPosition.y = plumbBob.position.y;
+      plumbBob.position.x = plumbBob.targetPosition.x;
+      plumbBob.position.y = plumbBob.targetPosition.y;
+      plumbBob.velocity.x = 0;
+      plumbBob.velocity.y = 0;
+      plumbBob.isSettling = false;
+    } else {
+      plumbBob.isSettling = true;
+    }
+    this.updateInclinometerReading();
+  }
+
+  advancePlumbBobMovement(deltaTime) {
+    const plumbBob = this.state.plumbBob;
+    if (!plumbBob.isSettling || deltaTime <= 0) return;
+
+    const delta = Math.min(deltaTime, 0.05);
+    const accelerationX =
+      (plumbBob.targetPosition.x - plumbBob.position.x) * BOB_MOVEMENT.spring
+      - plumbBob.velocity.x * BOB_MOVEMENT.damping;
+    const accelerationY =
+      (plumbBob.targetPosition.y - plumbBob.position.y) * BOB_MOVEMENT.spring
+      - plumbBob.velocity.y * BOB_MOVEMENT.damping;
+    plumbBob.velocity.x += accelerationX * delta;
+    plumbBob.velocity.y += accelerationY * delta;
+
+    const speed = Math.hypot(plumbBob.velocity.x, plumbBob.velocity.y);
+    if (speed > BOB_MOVEMENT.maxSpeed) {
+      const speedScale = BOB_MOVEMENT.maxSpeed / speed;
+      plumbBob.velocity.x *= speedScale;
+      plumbBob.velocity.y *= speedScale;
+    }
+
     const bounds = this.state.environment.playableBounds;
     const radius = plumbBob.radius;
     plumbBob.previousPosition.x = plumbBob.position.x;
     plumbBob.previousPosition.y = plumbBob.position.y;
-    plumbBob.position.x = clampValue(position.x, bounds.left + radius, bounds.right - radius);
-    plumbBob.position.y = clampValue(position.y, bounds.top + radius * 1.3, bounds.bottom - radius * 1.4);
+    plumbBob.position.x = clampValue(
+      plumbBob.position.x + plumbBob.velocity.x * delta,
+      bounds.left + radius,
+      bounds.right - radius
+    );
+    plumbBob.position.y = clampValue(
+      plumbBob.position.y + plumbBob.velocity.y * delta,
+      bounds.top + radius * 1.3,
+      bounds.bottom - radius * 1.4
+    );
+
+    const remainingDistance = Math.hypot(
+      plumbBob.targetPosition.x - plumbBob.position.x,
+      plumbBob.targetPosition.y - plumbBob.position.y
+    );
+    const remainingSpeed = Math.hypot(plumbBob.velocity.x, plumbBob.velocity.y);
+    if (remainingDistance <= BOB_MOVEMENT.snapDistance && remainingSpeed <= BOB_MOVEMENT.snapSpeed) {
+      plumbBob.position.x = plumbBob.targetPosition.x;
+      plumbBob.position.y = plumbBob.targetPosition.y;
+      plumbBob.velocity.x = 0;
+      plumbBob.velocity.y = 0;
+      plumbBob.isSettling = false;
+    }
+
     this.updateInclinometerReading();
   }
 
@@ -1357,6 +1557,11 @@ class Game {
         this.updatePlumbBobHUD("Position set");
       } else {
         plumbBob.isMoving = true;
+        plumbBob.isSettling = false;
+        plumbBob.targetPosition.x = plumbBob.position.x;
+        plumbBob.targetPosition.y = plumbBob.position.y;
+        plumbBob.velocity.x = 0;
+        plumbBob.velocity.y = 0;
         plumbBob.isSelected = true;
         plumbBob.movementState = "keyboard";
         this.updatePlumbBobHUD("Selected · use arrow keys, Enter to place");
@@ -1380,9 +1585,10 @@ class Game {
     }
 
     const step = event.shiftKey ? 22 : 10;
+    const movementOrigin = plumbBob.isSettling ? plumbBob.targetPosition : plumbBob.position;
     this.updatePlumbBobPosition({
-      x: plumbBob.position.x + direction[0] * step,
-      y: plumbBob.position.y + direction[1] * step,
+      x: movementOrigin.x + direction[0] * step,
+      y: movementOrigin.y + direction[1] * step,
     });
     this.requestRender();
   }
@@ -1420,8 +1626,8 @@ class Game {
     const plumbBob = this.state.plumbBob;
     const segments = this.state.environment.pathSegments;
 
-    if (plumbBob.isMoving) {
-      const nearest = findNearestPathSegment(plumbBob.position, segments);
+    if (plumbBob.isMoving || plumbBob.isSettling) {
+      const nearest = findNearestPathSegment(plumbBob.targetPosition, segments);
       if (
         nearest.distance <= PATH_HIT_RADIUS
         && nearest.index !== inclinometer.activeSegmentIndex
@@ -1443,6 +1649,57 @@ class Game {
     }
     Object.assign(inclinometer, reading);
     this.updateInclinometerHUD(segment);
+    this.updateBalanceState();
+  }
+
+  updateBalanceState() {
+    const physics = this.state.balancePhysics;
+    const reading = calculateBalancePhysics(
+      physics,
+      getBalancingObjects(this.state),
+      this.state.inclinometer.angle
+    );
+    Object.assign(physics, reading);
+    this.updateBalanceHUD();
+  }
+
+  updateBalanceHUD() {
+    const physics = this.state.balancePhysics;
+    const statusElement = this.app.querySelector("#balance-status");
+    const feedbackElement = this.app.querySelector("#balance-feedback");
+    const weightElement = this.app.querySelector("#balance-weight");
+    const distributionElement = this.app.querySelector("#balance-distribution");
+    const panel = this.app.querySelector(".balance-hud");
+    const meter = this.app.querySelector("#balance-meter");
+    const marker = this.app.querySelector("#balance-marker");
+    if (!statusElement || !feedbackElement || !weightElement || !distributionElement || !panel || !meter || !marker) return;
+
+    const signedOffset = Math.round(physics.leverArm);
+    const side = signedOffset < 0 ? "left" : signedOffset > 0 ? "right" : "center";
+    const distribution = side === "center" ? "Centered" : `${Math.abs(signedOffset)} units ${side}`;
+    const meterValue = Math.round(clampValue(physics.leverArm, -BALANCE_INDICATOR_RANGE, BALANCE_INDICATOR_RANGE));
+    const markerPercent = 50 + (meterValue / BALANCE_INDICATOR_RANGE) * 50;
+    const values = [
+      [statusElement, physics.stability],
+      [feedbackElement, physics.message],
+      [weightElement, physics.totalWeight.toFixed(2)],
+      [distributionElement, distribution],
+    ];
+    for (const [element, value] of values) {
+      if (element.textContent !== value) element.textContent = value;
+    }
+
+    const stability = physics.stability.toLowerCase();
+    if (panel.dataset.stability !== stability) panel.dataset.stability = stability;
+    const markerPosition = `${markerPercent}%`;
+    if (marker.style.left !== markerPosition) marker.style.left = markerPosition;
+    if (meter.getAttribute("aria-valuenow") !== String(meterValue)) {
+      meter.setAttribute("aria-valuenow", String(meterValue));
+    }
+    const accessibleValue = side === "center" ? "centered" : `${Math.abs(signedOffset)} units ${side}`;
+    if (meter.getAttribute("aria-valuetext") !== accessibleValue) {
+      meter.setAttribute("aria-valuetext", accessibleValue);
+    }
   }
 
   updateInclinometerHUD(segment = this.state.environment.pathSegments[this.state.inclinometer.activeSegmentIndex]) {
@@ -1474,9 +1731,12 @@ class Game {
     const plumbBob = this.state.plumbBob;
     const anchor = plumbBob.cordAnchor;
     plumbBob.isMoving = false;
+    plumbBob.isSettling = false;
     plumbBob.isSelected = false;
     plumbBob.movementState = "resting";
     plumbBob.isHovered = false;
+    plumbBob.velocity.x = 0;
+    plumbBob.velocity.y = 0;
     plumbBob.releasedAt = null;
     this.canvas.classList.remove(
       "is-plumb-bob-hovered",
@@ -1486,7 +1746,7 @@ class Game {
     this.updatePlumbBobPosition({
       x: anchor.x,
       y: this.state.environment.height * 0.52,
-    });
+    }, true);
     this.state.inclinometer.activeSegmentIndex = 0;
     this.state.inclinometer.hoveredSegmentIndex = -1;
     this.state.inclinometer.activatedAt = performance.now();
@@ -1513,6 +1773,7 @@ class Game {
       || this.state.gamePaused
     ) return;
 
+    this.updateBalanceState();
     this.lastRenderTime = time;
     this.renderer.render(
       this.width,
@@ -1646,6 +1907,11 @@ class Game {
       || this.state.gamePaused
     ) return;
 
+    const deltaTime = this.lastRenderTime > 0
+      ? clampValue((time - this.lastRenderTime) / 1000, 0, 0.05)
+      : 1 / 60;
+    this.advancePlumbBobMovement(deltaTime);
+    this.updateBalanceState();
     this.lastRenderTime = time;
     this.renderer.render(
       this.width,

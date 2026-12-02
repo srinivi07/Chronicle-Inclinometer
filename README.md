@@ -1,6 +1,6 @@
 # The Gravity of Ink
 
-A browser-based 2D puzzle adventure foundation with an illuminated medieval manuscript aesthetic. The responsive main menu includes level selection, instructions, settings, and game information. The first folio opens a hand-illustrated Canvas mountain pass with a winding stone path, pause controls, an interactive plumb-bob, and a working inclinometer. Advanced puzzle mechanics are intentionally not implemented yet.
+A browser-based 2D puzzle adventure foundation with an illuminated medieval manuscript aesthetic. The responsive main menu includes level selection, instructions, settings, and game information. The first folio opens a hand-illustrated Canvas mountain pass with a winding stone path, pause controls, an interactive plumb-bob, a working inclinometer, and a weight-balance model. Later-phase mechanics such as gravity turns and level completion are intentionally not implemented.
 
 ## Run locally
 
@@ -33,4 +33,8 @@ Open `index.html` in a modern browser. No backend, build step, or package instal
 - Segment inclination is calculated with `atan2` from its route endpoints; the plumb-bob's existing cord angle from its anchor supplies the vertical-reference correction. The resulting reading is clamped to the dial range and categorized as level, ascending, or descending.
 - Dragging the existing plumb-bob changes the reference reading and selects a nearby route segment. Reset reference returns the bob to vertical and the dial to the level first ledge.
 - A gentle descent on the upper traverse lets the instrument demonstrate descending readings alongside the level shelves and ascending switchbacks.
+- Balance calculations combine the active objects' weights and positions into a center of mass, project it onto the selected route segment, then calculate a gravity-adjusted moment from the inclinometer's current reading. The plumb-bob is the only balancing object in this phase; the existing load collection is available for future additions.
+- Stability is reported as STABLE, UNSTABLE, or CRITICAL with separate enter/recovery thresholds to reduce flicker. The HUD shows total weight, center-of-mass offset, a directional balance marker, and concise feedback while the bob moves.
+- The movable plumb-bob eases toward pointer or keyboard targets through the existing animation loop. Disabling animations keeps movement immediate; pausing stops updates and resumes the pending motion with the current physics state.
+- Balance thresholds and the slope-bias distance are defined near the top of `script.js` so the simplified model can be tuned without changing rendering code.
 - Sound, music, and animation preferences are stored in local storage.

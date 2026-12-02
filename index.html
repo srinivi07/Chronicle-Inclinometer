@@ -233,6 +233,35 @@
             </button>
             <p class="plumb-bob-hint">Select a marked segment <span aria-hidden="true">·</span> drag the bob <span aria-hidden="true">·</span> focus canvas: Space + arrows</p>
           </div>
+          <div class="balance-hud" data-stability="stable" role="group" aria-label="Weight distribution and balance">
+            <div class="balance-state">
+              <span class="balance-label">Balance</span>
+              <strong id="balance-status" aria-live="polite" aria-atomic="true">STABLE</strong>
+              <span id="balance-feedback">Balance maintained.</span>
+            </div>
+            <div class="balance-meter-group">
+              <span class="balance-end-label" aria-hidden="true">−</span>
+              <div
+                class="balance-meter"
+                id="balance-meter"
+                role="meter"
+                aria-label="Center of mass relative to the balance point"
+                aria-valuemin="-160"
+                aria-valuemax="160"
+                aria-valuenow="0"
+                aria-valuetext="centered"
+              >
+                <span class="balance-meter-track"></span>
+                <span class="balance-center-mark" aria-hidden="true"></span>
+                <span class="balance-marker" id="balance-marker" aria-hidden="true"></span>
+              </div>
+              <span class="balance-end-label" aria-hidden="true">+</span>
+            </div>
+            <div class="balance-numbers">
+              <span>Weight<strong id="balance-weight">0.00</strong></span>
+              <span>Distribution<strong id="balance-distribution">Centered</strong></span>
+            </div>
+          </div>
           <div class="game-frame">
             <div class="frame-rule" aria-hidden="true"></div>
             <div class="canvas-wrap">
