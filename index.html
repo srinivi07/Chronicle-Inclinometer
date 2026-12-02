@@ -191,8 +191,18 @@
 
         <section class="screen gameplay-screen" id="screen-gameplay" data-screen-panel="gameplay" aria-labelledby="gameplay-title" hidden>
           <div class="gameplay-heading">
-            <div><p class="eyebrow" id="gameplay-folio">Folio I</p><h1 id="gameplay-title">The First Balance</h1></div>
-            <button class="back-button gameplay-back" type="button" data-action="back"><span aria-hidden="true">←</span> Main menu</button>
+            <div class="gameplay-title-block">
+              <p class="game-title-brand">The Gravity of Ink</p>
+              <div class="gameplay-level-line">
+                <span aria-hidden="true">✦</span>
+                <p id="gameplay-folio">LEVEL I</p>
+                <span aria-hidden="true">✦</span>
+              </div>
+              <h1 id="gameplay-title">The First Balance</h1>
+            </div>
+            <button class="pause-button" type="button" data-action="pause" aria-label="Pause game">
+              <span class="pause-icon" aria-hidden="true">Ⅱ</span> Pause
+            </button>
           </div>
           <p class="gameplay-intro" id="gameplay-message" aria-live="polite">Your first folio is open. The path awaits its first mark.</p>
           <div class="game-frame">
@@ -208,6 +218,17 @@
               <div class="canvas-caption" aria-hidden="true">
                 <span>THE MOUNTAIN PASS</span>
                 <span id="canvas-level-number">NO. 01</span>
+              </div>
+              <div class="pause-overlay" id="pause-overlay" hidden aria-hidden="true">
+                <div class="pause-card" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+                  <span class="pause-emblem" aria-hidden="true">Ⅱ</span>
+                  <p class="eyebrow">The page is held</p>
+                  <h2 id="pause-title">A Moment's Rest</h2>
+                  <p class="pause-copy">The mountain pass will wait until you are ready.</p>
+                  <button class="pause-menu-option pause-resume" type="button" data-action="resume">Resume Adventure <span aria-hidden="true">→</span></button>
+                  <button class="pause-menu-option" type="button" data-action="restart">Restart Level <span aria-hidden="true">↻</span></button>
+                  <button class="pause-menu-option" type="button" data-action="back">Return to Main Menu <span aria-hidden="true">←</span></button>
+                </div>
               </div>
             </div>
             <div class="frame-rule" aria-hidden="true"></div>

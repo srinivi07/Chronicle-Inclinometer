@@ -737,17 +737,65 @@ h1 {
   gap: 20px;
 }
 
-.gameplay-heading h1 {
-  line-height: 1.1;
+.gameplay-title-block {
+  min-width: 0;
 }
 
-.gameplay-heading .eyebrow {
-  margin-bottom: 5px;
+.game-title-brand {
+  margin: 0 0 6px;
+  color: var(--burgundy);
+  font-family: "IM Fell English", Georgia, serif;
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
-.gameplay-back {
-  flex: 0 0 auto;
+.gameplay-level-line {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--gold);
+}
+
+.gameplay-level-line p {
   margin: 0;
+  color: var(--ink-soft);
+  font-size: 11px;
+  letter-spacing: 0.13em;
+}
+
+.gameplay-heading h1 {
+  margin-top: 3px;
+  font-size: clamp(25px, 3.2vw, 36px);
+  line-height: 1.04;
+  text-transform: uppercase;
+}
+
+.pause-button {
+  min-height: 40px;
+  padding: 8px 13px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--burgundy);
+  color: var(--paper-light);
+  background: var(--burgundy);
+  cursor: pointer;
+  font-size: 15px;
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease;
+}
+
+.pause-button:hover,
+.pause-button:focus-visible {
+  border-color: var(--gold);
+  color: var(--burgundy);
+  background: transparent;
+}
+
+.pause-icon {
+  color: var(--gold-light);
+  font-size: 14px;
 }
 
 .gameplay-intro {
@@ -778,6 +826,97 @@ h1 {
   background:
     radial-gradient(ellipse at 50% 42%, rgb(255 250 235 / 87%), transparent 78%),
     #eadcbd;
+}
+
+.pause-overlay {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  padding: 18px;
+  display: grid;
+  place-items: center;
+  background: rgb(48 35 27 / 57%);
+}
+
+.pause-overlay[hidden] {
+  display: none;
+}
+
+.pause-card {
+  width: min(100%, 340px);
+  padding: 25px 28px 20px;
+  border: 1px solid var(--gold);
+  outline: 1px solid rgb(193 165 111 / 45%);
+  outline-offset: 4px;
+  background:
+    repeating-linear-gradient(3deg, transparent 0 5px, rgb(99 73 38 / 2%) 6px 7px),
+    var(--paper-light);
+  box-shadow: 0 12px 36px rgb(21 15 11 / 35%);
+  text-align: center;
+}
+
+.pause-emblem {
+  width: 42px;
+  height: 42px;
+  margin: 0 auto 13px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+  color: var(--burgundy);
+  font-size: 16px;
+}
+
+.pause-card .eyebrow {
+  margin-bottom: 5px;
+}
+
+.pause-card h2 {
+  margin: 0;
+  color: var(--ink);
+  font-family: "IM Fell English", Georgia, serif;
+  font-size: 30px;
+  font-weight: 400;
+}
+
+.pause-copy {
+  margin: 7px 0 15px;
+  color: var(--ink-soft);
+  font-size: 15px;
+}
+
+.pause-menu-option {
+  width: 100%;
+  min-height: 41px;
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid transparent;
+  border-top-color: var(--rule);
+  color: var(--ink);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font-size: 16px;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.pause-menu-option span {
+  color: var(--gold);
+}
+
+.pause-menu-option:hover,
+.pause-menu-option:focus-visible {
+  border-color: var(--rule);
+  color: var(--burgundy);
+  background: rgb(255 255 255 / 45%);
+}
+
+.pause-resume {
+  border-top-color: transparent;
+  color: var(--burgundy);
+  font-weight: 600;
 }
 
 #game-canvas {
@@ -962,18 +1101,52 @@ button:focus-visible {
   }
 
   .gameplay-heading {
-    align-items: flex-start;
+    align-items: center;
+    gap: 12px;
   }
 
   .gameplay-heading h1 {
-    max-width: 250px;
-    font-size: 34px;
+    max-width: 240px;
+    font-size: 27px;
   }
 
-  .gameplay-back {
-    margin-top: 3px;
-    padding-right: 0;
+  .game-title-brand {
     font-size: 13px;
+  }
+
+  .pause-button {
+    min-height: 38px;
+    padding: 7px 10px;
+    font-size: 14px;
+  }
+
+  .pause-overlay {
+    padding: 6px;
+  }
+
+  .pause-card {
+    padding: 12px 18px 10px;
+  }
+
+  .pause-emblem {
+    width: 32px;
+    height: 32px;
+    margin-bottom: 6px;
+  }
+
+  .pause-card h2 {
+    font-size: 25px;
+  }
+
+  .pause-copy {
+    margin: 4px 0 7px;
+    font-size: 13px;
+  }
+
+  .pause-menu-option {
+    min-height: 31px;
+    padding: 4px 8px;
+    font-size: 15px;
   }
 
   .gameplay-intro {

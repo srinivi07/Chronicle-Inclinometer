@@ -1,6 +1,6 @@
 # The Gravity of Ink
 
-A browser-based 2D puzzle adventure foundation with an illuminated medieval manuscript aesthetic. The responsive main menu includes level selection, instructions, settings, and game information. The first folio opens the existing Canvas illustration; puzzle mechanics are intentionally not implemented yet.
+A browser-based 2D puzzle adventure foundation with an illuminated medieval manuscript aesthetic. The responsive main menu includes level selection, instructions, settings, and game information. The first folio opens a hand-illustrated Canvas mountain pass with a winding stone path and pause controls; puzzle mechanics are intentionally not implemented yet.
 
 ## Run locally
 
@@ -25,5 +25,6 @@ Open `index.html` in a modern browser. No backend, build step, or package instal
 - The canvas scales to its displayed size and supports high-density screens.
 - Rendering is kept separate from the `GameState` model and coordinated by `Game`.
 - The state model reserves fields for five levels, action counts, gravity turns, and loads without implementing their mechanics. Only the first level is available in this phase.
-- The animation loop uses one `requestAnimationFrame` loop; the canvas illustration is drawn with the Canvas 2D API.
+- The Canvas renderer draws the parchment, terrain, switchback path, platforms, decorations, and inclinometer in separate layers while preserving the scene's aspect ratio.
+- A single `requestAnimationFrame` loop starts and stops with gameplay; pausing, resuming, or restarting does not create duplicate loops.
 - Sound, music, and animation preferences are stored in local storage.
