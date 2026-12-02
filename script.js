@@ -6,6 +6,103 @@ const GAME_CONFIG = Object.freeze({
   gravityQuarterTurns: 4,
 });
 
+const PATH_SEGMENTS = Object.freeze([
+  { id: "first-ledge", label: "First ledge", points: [{ x: 138, y: 420 }, { x: 282, y: 420 }] },
+  { id: "lower-ascent", label: "Lower ascent", points: [{ x: 282, y: 420 }, { x: 312, y: 370 }, { x: 364, y: 329 }] },
+  { id: "middle-traverse", label: "Middle traverse", points: [{ x: 364, y: 329 }, { x: 494, y: 329 }] },
+  { id: "crooked-rise", label: "Crooked rise", points: [{ x: 494, y: 329 }, { x: 524, y: 281 }, { x: 578, y: 241 }] },
+  { id: "upper-descent", label: "Upper descent", points: [{ x: 578, y: 241 }, { x: 637, y: 254.5 }, { x: 696, y: 268 }] },
+  { id: "summit-ascent", label: "Summit ascent", points: [{ x: 696, y: 268 }, { x: 724, y: 194 }, { x: 779, y: 153 }] },
+  { id: "final-ledge", label: "Final ledge", points: [{ x: 779, y: 153 }, { x: 847, y: 153 }] },
+]);
+
+const INITIAL_PATH_SEGMENT = 3;
+const PATH_HIT_RADIUS = 42;
+const NEEDLE_TRANSITION_MS = 260;
+const LEVEL_ANGLE_TOLERANCE = 5;
+
+function clampValue(value, minimum, maximum) {
+  return Math.min(maximum, Math.max(minimum, value));
+}
+
+function createInclinometer() {
+  return {
+    activeSegmentIndex: INITIAL_PATH_SEGMENT,
+    hoveredSegmentIndex: -1,
+    angle: 0,
+    fromAngle: 0,
+    pathAngle: 0,
+    referenceAngle: 0,
+    status: "LEVEL",
+    direction: "Level section",
+    transitionStartedAt: 0,
+    activatedAt: 0,
+  };
+}
+
+function getPathSegmentAngle(segment) {
+  const start = segment.points[0];
+  const end = segment.points[segment.points.length - 1];
+  return clampValue(
+    Math.atan2(start.y - end.y, end.x - start.x) * (180 / Math.PI),
+    -90,
+    90
+  );
+}
+
+function getPlumbReferenceAngle(plumbBob) {
+  const horizontalOffset = plumbBob.position.x - plumbBob.cordAnchor.x;
+  const verticalOffset = plumbBob.position.y - plumbBob.cordAnchor.y;
+  if (Math.hypot(horizontalOffset, verticalOffset) < 1) return 0;
+  return Math.atan2(horizontalOffset, verticalOffset) * (180 / Math.PI);
+}
+
+function calculateInclinometerReading(segment, plumbBob) {
+  const pathAngle = getPathSegmentAngle(segment);
+  const referenceAngle = getPlumbReferenceAngle(plumbBob);
+  const angle = clampValue(pathAngle - referenceAngle, -90, 90);
+  const status = Math.abs(angle) <= LEVEL_ANGLE_TOLERANCE
+    ? "LEVEL"
+    : angle > 0 ? "ASCENDING" : "DESCENDING";
+
+  return {
+    angle,
+    pathAngle,
+    referenceAngle,
+    status,
+    direction: status === "LEVEL"
+      ? "Level section"
+      : status === "ASCENDING" ? "Ascending section" : "Descending section",
+  };
+}
+
+function findNearestPathSegment(point, segments) {
+  let nearest = { index: -1, distance: Infinity };
+
+  segments.forEach((segment, index) => {
+    for (let pointIndex = 0; pointIndex < segment.points.length - 1; pointIndex += 1) {
+      const start = segment.points[pointIndex];
+      const end = segment.points[pointIndex + 1];
+      const deltaX = end.x - start.x;
+      const deltaY = end.y - start.y;
+      const lengthSquared = deltaX * deltaX + deltaY * deltaY;
+      const projection = lengthSquared === 0
+        ? 0
+        : clampValue(
+          ((point.x - start.x) * deltaX + (point.y - start.y) * deltaY) / lengthSquared,
+          0,
+          1
+        );
+      const closestX = start.x + projection * deltaX;
+      const closestY = start.y + projection * deltaY;
+      const distance = Math.hypot(point.x - closestX, point.y - closestY);
+      if (distance < nearest.distance) nearest = { index, distance };
+    }
+  });
+
+  return nearest;
+}
+
 function createPlumbBob(environment) {
   const position = {
     x: environment.width * 0.485,
@@ -45,8 +142,10 @@ class GameState {
       height: 560,
       name: "The Mountain Pass",
       playableBounds: { left: 55, top: 140, right: 945, bottom: 490 },
+      pathSegments: PATH_SEGMENTS,
     };
     this.plumbBob = createPlumbBob(this.environment);
+    this.inclinometer = createInclinometer();
     this.playerPosition = { x: 0.15, y: 0.74 };
     this.objectPositions = {
       start: { x: 0.12, y: 0.74 },
@@ -70,6 +169,7 @@ class GameState {
     this.gamePaused = false;
     this.plumbBob = createPlumbBob(this.environment);
     this.plumbBob.active = true;
+    this.inclinometer = createInclinometer();
     this.actionCount = 0;
     this.gravityQuarterTurns = 0;
     this.loads = [];
@@ -85,7 +185,7 @@ class FolioRenderer {
     this.sceneHeight = environment.height;
   }
 
-  render(width, height, time = 0, plumbBob = null) {
+  render(width, height, time = 0, plumbBob = null, inclinometer = null) {
     const ctx = this.context;
     ctx.clearRect(0, 0, width, height);
     this.drawBackground(ctx, width, height);
@@ -99,10 +199,11 @@ class FolioRenderer {
     ctx.scale(scale, scale);
     this.drawTerrain(ctx);
     this.drawSwitchbackPath(ctx);
+    this.drawMeasuredPathSegment(ctx, inclinometer);
     this.drawStartingPlatform(ctx);
     this.drawDestinationPlatform(ctx);
     this.drawEnvironmentalDecorations(ctx);
-    this.drawInclinometer(ctx, time);
+    this.drawInclinometer(ctx, time, inclinometer);
     this.drawGameplayInterface(ctx);
     if (plumbBob && plumbBob.visible) {
       this.drawRope(ctx, plumbBob);
@@ -252,8 +353,8 @@ class FolioRenderer {
     ctx.bezierCurveTo(529, 329, 524, 301, 524, 281);
     ctx.lineTo(524, 269);
     ctx.bezierCurveTo(524, 244, 552, 241, 578, 241);
-    ctx.lineTo(696, 241);
-    ctx.bezierCurveTo(728, 241, 724, 213, 724, 194);
+    ctx.bezierCurveTo(616, 241, 650, 268, 696, 268);
+    ctx.bezierCurveTo(728, 268, 724, 213, 724, 194);
     ctx.lineTo(724, 182);
     ctx.bezierCurveTo(724, 157, 752, 153, 779, 153);
     ctx.lineTo(847, 153);
@@ -299,8 +400,8 @@ class FolioRenderer {
       [190, 398, 190, 441], [238, 398, 238, 441], [284, 398, 284, 441],
       [294, 380, 330, 380], [294, 354, 330, 354], [385, 307, 385, 350],
       [437, 307, 437, 350], [490, 307, 490, 350], [505, 292, 543, 292],
-      [505, 265, 543, 265], [610, 219, 610, 263], [659, 219, 659, 263],
-      [707, 220, 743, 220], [707, 193, 743, 193], [806, 132, 806, 175],
+      [505, 265, 543, 265], [610, 224, 610, 268], [659, 230, 659, 274],
+      [707, 237, 743, 237], [707, 210, 743, 210], [806, 132, 806, 175],
     ];
     ctx.save();
     ctx.strokeStyle = "rgba(107, 81, 55, 0.34)";
@@ -310,6 +411,57 @@ class FolioRenderer {
       ctx.moveTo(x1, y1);
       ctx.lineTo(x2, y2);
       ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  drawMeasuredPathSegment(ctx, inclinometer) {
+    if (!inclinometer) return;
+
+    const segments = this.environment.pathSegments;
+    const paintSegment = (index, color, width, dashed = false) => {
+      const segment = segments[index];
+      if (!segment) return;
+      ctx.beginPath();
+      ctx.moveTo(segment.points[0].x, segment.points[0].y);
+      for (const point of segment.points.slice(1)) {
+        ctx.lineTo(point.x, point.y);
+      }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.setLineDash(dashed ? [3, 5] : []);
+      ctx.stroke();
+    };
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    if (
+      inclinometer.hoveredSegmentIndex >= 0
+      && inclinometer.hoveredSegmentIndex !== inclinometer.activeSegmentIndex
+    ) {
+      paintSegment(inclinometer.hoveredSegmentIndex, "rgba(112, 47, 57, 0.72)", 3, true);
+    }
+    paintSegment(inclinometer.activeSegmentIndex, "rgba(168, 132, 72, 0.94)", 4);
+    ctx.setLineDash([]);
+
+    const active = segments[inclinometer.activeSegmentIndex];
+    if (active) {
+      const start = active.points[0];
+      const end = active.points[active.points.length - 1];
+      const x = (start.x + end.x) / 2;
+      const y = (start.y + end.y) / 2;
+      ctx.fillStyle = "#f4e8ce";
+      ctx.strokeStyle = "#8b6a3e";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, y, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#702f39";
+      ctx.beginPath();
+      ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -556,66 +708,173 @@ class FolioRenderer {
     ctx.restore();
   }
 
-  drawInclinometer(ctx, time) {
-    const centerX = 880;
-    const centerY = 382;
-    const radius = 43;
-    const shimmer = 0.94 + Math.sin(time / 1600) * 0.035;
+  drawInclinometer(ctx, time, inclinometer) {
+    const centerX = 878;
+    const centerY = 410;
+    const radius = 67;
+    const shimmer = 0.96 + Math.sin(time / 1800) * 0.025;
+    let needleAngle = inclinometer?.angle ?? 0;
+
+    if (inclinometer && time > 0) {
+      const progress = clampValue(
+        (time - inclinometer.transitionStartedAt) / NEEDLE_TRANSITION_MS,
+        0,
+        1
+      );
+      const eased = progress * progress * (3 - 2 * progress);
+      needleAngle = inclinometer.fromAngle
+        + (inclinometer.angle - inclinometer.fromAngle) * eased;
+    }
 
     ctx.save();
-    ctx.fillStyle = "rgba(56, 41, 31, 0.13)";
+    ctx.fillStyle = "rgba(56, 41, 31, 0.17)";
     ctx.beginPath();
-    ctx.ellipse(centerX, 435, 47, 9, 0, 0, Math.PI * 2);
+    ctx.ellipse(centerX, centerY + 45, radius + 20, 10, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "#806647";
+
+    ctx.strokeStyle = "#70563c";
     ctx.lineWidth = 5;
+    ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(centerX - 18, 432);
-    ctx.lineTo(centerX, 400);
-    ctx.lineTo(centerX + 18, 432);
+    ctx.moveTo(centerX - 26, centerY + 21);
+    ctx.lineTo(centerX, centerY + 48);
+    ctx.lineTo(centerX + 26, centerY + 21);
+    ctx.stroke();
+    ctx.strokeStyle = "#a88448";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(centerX - 29, centerY + 24);
+    ctx.lineTo(centerX, centerY + 51);
+    ctx.lineTo(centerX + 29, centerY + 24);
+    ctx.stroke();
+
+    const face = ctx.createLinearGradient(0, centerY - radius, 0, centerY + 30);
+    face.addColorStop(0, "#f5ebd4");
+    face.addColorStop(1, "#d8c49e");
+    ctx.fillStyle = face;
+    ctx.strokeStyle = "#624b34";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(centerX - radius, centerY);
+    ctx.arc(centerX, centerY, radius, Math.PI, Math.PI * 2);
+    ctx.lineTo(centerX + radius, centerY + 15);
+    ctx.quadraticCurveTo(centerX, centerY + 32, centerX - radius, centerY + 15);
+    ctx.closePath();
+    ctx.fill();
     ctx.stroke();
 
     ctx.strokeStyle = "#a88448";
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.arc(centerX, centerY, radius + 3, Math.PI * 1.08, Math.PI * 1.92);
+    ctx.arc(centerX, centerY, radius + 7, Math.PI, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = "#e7d9bb";
-    ctx.strokeStyle = "#72583e";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(255, 246, 221, 0.84)";
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.arc(centerX, centerY, radius, Math.PI, Math.PI * 2);
-    ctx.fill();
+    ctx.arc(centerX, centerY, radius + 3, Math.PI + 0.08, Math.PI * 1.92);
     ctx.stroke();
 
-    ctx.strokeStyle = "#8b6c48";
-    ctx.lineWidth = 1;
-    for (let index = 0; index <= 10; index += 1) {
-      const angle = Math.PI + (Math.PI * index) / 10;
-      const outer = radius - 4;
-      const inner = radius - (index % 2 === 0 ? 13 : 9);
+    for (let degrees = -90; degrees <= 90; degrees += 5) {
+      const radians = -Math.PI / 2 + degrees * (Math.PI / 180);
+      const isMajor = degrees % 30 === 0;
+      const isMedium = degrees % 10 === 0;
+      const innerRadius = radius - (isMajor ? 25 : isMedium ? 17 : 10);
+      const outerRadius = radius - 5;
+      ctx.strokeStyle = degrees === 0 ? "#702f39" : "#806343";
+      ctx.lineWidth = degrees === 0 ? 2 : isMajor ? 1.5 : 0.8;
       ctx.beginPath();
-      ctx.moveTo(centerX + Math.cos(angle) * outer, centerY + Math.sin(angle) * outer);
-      ctx.lineTo(centerX + Math.cos(angle) * inner, centerY + Math.sin(angle) * inner);
+      ctx.moveTo(
+        centerX + Math.cos(radians) * outerRadius,
+        centerY + Math.sin(radians) * outerRadius
+      );
+      ctx.lineTo(
+        centerX + Math.cos(radians) * innerRadius,
+        centerY + Math.sin(radians) * innerRadius
+      );
       ctx.stroke();
     }
+
+    ctx.fillStyle = "#614a31";
+    ctx.font = '9px "Crimson Pro", Georgia, serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (let degrees = -90; degrees <= 90; degrees += 30) {
+      const radians = -Math.PI / 2 + degrees * (Math.PI / 180);
+      const labelRadius = radius - 38;
+      const label = degrees > 0 ? `+${degrees}` : `${degrees}`;
+      ctx.fillStyle = degrees === 0 ? "#702f39" : "#614a31";
+      ctx.fillText(
+        label,
+        centerX + Math.cos(radians) * labelRadius,
+        centerY + Math.sin(radians) * labelRadius
+      );
+    }
+
+    if (inclinometer && time > 0 && inclinometer.activatedAt > 0) {
+      const pulse = 1 - clampValue((time - inclinometer.activatedAt) / 520, 0, 1);
+      if (pulse > 0) {
+        ctx.strokeStyle = `rgba(168, 132, 72, ${pulse * 0.45})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, radius + 13, Math.PI, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    const needleRadians = -Math.PI / 2 + needleAngle * (Math.PI / 180);
+    const needleLength = radius - 26;
+    const tipX = centerX + Math.cos(needleRadians) * needleLength;
+    const tipY = centerY + Math.sin(needleRadians) * needleLength;
+    ctx.save();
+    ctx.shadowColor = "rgba(57, 41, 28, 0.28)";
+    ctx.shadowBlur = 3;
+    ctx.shadowOffsetY = 1;
+    ctx.strokeStyle = "#702f39";
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(centerX, centerY);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+    ctx.fillStyle = "#a88448";
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(
+      centerX + Math.cos(needleRadians + Math.PI * 0.84) * 7,
+      centerY + Math.sin(needleRadians + Math.PI * 0.84) * 7
+    );
+    ctx.lineTo(
+      centerX + Math.cos(needleRadians - Math.PI * 0.84) * 7,
+      centerY + Math.sin(needleRadians - Math.PI * 0.84) * 7
+    );
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
 
     ctx.globalAlpha = shimmer;
     ctx.fillStyle = "#a88448";
     ctx.beginPath();
-    ctx.arc(centerX, centerY, 4, 0, Math.PI * 2);
+    ctx.arc(centerX, centerY, 6, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "#702f39";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(centerX, centerY);
-    ctx.lineTo(centerX - 20, centerY - 19);
+    ctx.strokeStyle = "#553d2d";
+    ctx.lineWidth = 1.3;
     ctx.stroke();
+    ctx.fillStyle = "#f4e3b5";
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    const roundedAngle = Math.round(needleAngle);
+    const angleLabel = roundedAngle > 0 ? `+${roundedAngle}°` : `${roundedAngle}°`;
     ctx.globalAlpha = 1;
-    ctx.fillStyle = "#725b49";
-    ctx.font = '12px "Crimson Pro", Georgia, serif';
+    ctx.fillStyle = "#4f3929";
+    ctx.font = '600 13px "Crimson Pro", Georgia, serif';
     ctx.textAlign = "center";
-    ctx.fillText("THE MEASURE", centerX, 459);
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(angleLabel, centerX, centerY + 24);
+    ctx.fillStyle = "#725b49";
+    ctx.font = '8px "Crimson Pro", Georgia, serif';
+    ctx.fillText("THE MEASURE", centerX, centerY + 39);
     ctx.restore();
   }
 
@@ -816,6 +1075,7 @@ class Game {
     this.canvas.addEventListener("keydown", (event) => this.handleCanvasKeyDown(event));
     this.resizeObserver.observe(this.canvas);
     this.updatePreferenceControls();
+    this.updateInclinometerReading();
     this.showScreen("menu", false);
     this.resize();
     this.scheduleFrame();
@@ -890,6 +1150,8 @@ class Game {
       this.setPaused(false);
     } else if (control.dataset.action === "restart") {
       this.startLevel(this.state.levelIndex);
+    } else if (control.dataset.action === "reset-measurement") {
+      this.resetInclinometerToReference();
     } else if (control.dataset.setting) {
       this.toggleSetting(control.dataset.setting);
     } else if (control.dataset.level !== undefined) {
@@ -944,7 +1206,17 @@ class Game {
     ) return;
 
     const point = this.canvasPointToScene(event.clientX, event.clientY);
-    if (!point || !this.isPlumbBobHit(point)) return;
+    if (!point) return;
+
+    if (!this.isPlumbBobHit(point)) {
+      const nearest = findNearestPathSegment(point, this.state.environment.pathSegments);
+      if (nearest.distance > PATH_HIT_RADIUS) return;
+      event.preventDefault();
+      this.canvas.focus({ preventScroll: true });
+      this.selectPathSegment(nearest.index);
+      this.requestRender();
+      return;
+    }
 
     event.preventDefault();
     const plumbBob = this.state.plumbBob;
@@ -981,18 +1253,37 @@ class Game {
     const point = this.canvasPointToScene(event.clientX, event.clientY);
     if (!point) return;
     const plumbBob = this.state.plumbBob;
-    const isHovered = this.isPlumbBobHit(point);
-    if (plumbBob.isHovered === isHovered) return;
-    plumbBob.isHovered = isHovered;
-    this.canvas.classList.toggle("is-plumb-bob-hovered", isHovered);
+    const isBobHovered = this.isPlumbBobHit(point);
+    const nearest = findNearestPathSegment(point, this.state.environment.pathSegments);
+    const hoveredSegmentIndex = isBobHovered || nearest.distance > PATH_HIT_RADIUS ? -1 : nearest.index;
+    const bobHoverChanged = plumbBob.isHovered !== isBobHovered;
+    const segmentHoverChanged = this.state.inclinometer.hoveredSegmentIndex !== hoveredSegmentIndex;
+    if (!bobHoverChanged && !segmentHoverChanged) return;
+
+    plumbBob.isHovered = isBobHovered;
+    this.state.inclinometer.hoveredSegmentIndex = hoveredSegmentIndex;
+    this.canvas.classList.toggle("is-plumb-bob-hovered", isBobHovered);
+    this.canvas.classList.toggle("is-measuring-segment-hovered", hoveredSegmentIndex >= 0);
     this.requestRender();
   }
 
   handlePointerLeave() {
-    if (this.activePointerId !== null || !this.state.plumbBob.isHovered) return;
+    if (
+      this.activePointerId !== null
+      || (!this.state.plumbBob.isHovered && this.state.inclinometer.hoveredSegmentIndex < 0)
+    ) return;
     this.state.plumbBob.isHovered = false;
-    this.canvas.classList.remove("is-plumb-bob-hovered");
+    this.state.inclinometer.hoveredSegmentIndex = -1;
+    this.canvas.classList.remove("is-plumb-bob-hovered", "is-measuring-segment-hovered");
     this.requestRender();
+  }
+
+  selectPathSegment(index) {
+    if (!Number.isInteger(index) || index < 0 || index >= this.state.environment.pathSegments.length) return;
+    if (this.state.inclinometer.activeSegmentIndex === index) return;
+    this.state.inclinometer.activeSegmentIndex = index;
+    this.state.inclinometer.activatedAt = performance.now();
+    this.updateInclinometerReading();
   }
 
   handlePointerUp(event) {
@@ -1029,7 +1320,12 @@ class Game {
     plumbBob.isHovered = false;
     plumbBob.movementState = "idle";
     plumbBob.releasedAt = null;
-    this.canvas.classList.remove("is-plumb-bob-dragging", "is-plumb-bob-hovered");
+    this.state.inclinometer.hoveredSegmentIndex = -1;
+    this.canvas.classList.remove(
+      "is-plumb-bob-dragging",
+      "is-plumb-bob-hovered",
+      "is-measuring-segment-hovered"
+    );
     if (pointerId !== null && this.canvas.hasPointerCapture(pointerId)) {
       this.canvas.releasePointerCapture(pointerId);
     }
@@ -1039,12 +1335,11 @@ class Game {
     const plumbBob = this.state.plumbBob;
     const bounds = this.state.environment.playableBounds;
     const radius = plumbBob.radius;
-    const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
-
     plumbBob.previousPosition.x = plumbBob.position.x;
     plumbBob.previousPosition.y = plumbBob.position.y;
-    plumbBob.position.x = clamp(position.x, bounds.left + radius, bounds.right - radius);
-    plumbBob.position.y = clamp(position.y, bounds.top + radius * 1.3, bounds.bottom - radius * 1.4);
+    plumbBob.position.x = clampValue(position.x, bounds.left + radius, bounds.right - radius);
+    plumbBob.position.y = clampValue(position.y, bounds.top + radius * 1.3, bounds.bottom - radius * 1.4);
+    this.updateInclinometerReading();
   }
 
   handleCanvasKeyDown(event) {
@@ -1107,6 +1402,99 @@ class Game {
     readout.classList.toggle("is-selected", plumbBob.isSelected);
   }
 
+  getNeedleAngleAt(time) {
+    const inclinometer = this.state.inclinometer;
+    if (time <= 0) return inclinometer.angle;
+
+    const progress = clampValue(
+      (time - inclinometer.transitionStartedAt) / NEEDLE_TRANSITION_MS,
+      0,
+      1
+    );
+    const eased = progress * progress * (3 - 2 * progress);
+    return inclinometer.fromAngle + (inclinometer.angle - inclinometer.fromAngle) * eased;
+  }
+
+  updateInclinometerReading() {
+    const inclinometer = this.state.inclinometer;
+    const plumbBob = this.state.plumbBob;
+    const segments = this.state.environment.pathSegments;
+
+    if (plumbBob.isMoving) {
+      const nearest = findNearestPathSegment(plumbBob.position, segments);
+      if (
+        nearest.distance <= PATH_HIT_RADIUS
+        && nearest.index !== inclinometer.activeSegmentIndex
+      ) {
+        inclinometer.activeSegmentIndex = nearest.index;
+        inclinometer.activatedAt = performance.now();
+      }
+    }
+
+    const segment = segments[inclinometer.activeSegmentIndex];
+    if (!segment) return;
+
+    const reading = calculateInclinometerReading(segment, plumbBob);
+    const now = performance.now();
+    if (Math.abs(reading.angle - inclinometer.angle) > 0.01) {
+      inclinometer.fromAngle = this.getNeedleAngleAt(now);
+      inclinometer.transitionStartedAt = now;
+      inclinometer.activatedAt = now;
+    }
+    Object.assign(inclinometer, reading);
+    this.updateInclinometerHUD(segment);
+  }
+
+  updateInclinometerHUD(segment = this.state.environment.pathSegments[this.state.inclinometer.activeSegmentIndex]) {
+    const inclinometer = this.state.inclinometer;
+    const angleElement = this.app.querySelector("#measurement-angle");
+    const segmentElement = this.app.querySelector("#measurement-segment");
+    const directionElement = this.app.querySelector("#measurement-direction");
+    const statusElement = this.app.querySelector("#measurement-status");
+    const referenceElement = this.app.querySelector("#measurement-reference");
+    const panel = this.app.querySelector(".measurement-readout");
+    if (!segment || !angleElement || !segmentElement || !directionElement || !statusElement || !panel) return;
+
+    const roundedAngle = Math.round(inclinometer.angle);
+    const roundedReference = Math.round(inclinometer.referenceAngle);
+    angleElement.textContent = `${roundedAngle > 0 ? "+" : ""}${roundedAngle}°`;
+    segmentElement.textContent = segment.label;
+    directionElement.textContent = inclinometer.direction;
+    statusElement.textContent = inclinometer.status;
+    if (referenceElement) {
+      referenceElement.textContent =
+        `Plumb reference ${roundedReference > 0 ? "+" : ""}${roundedReference}°`;
+    }
+    panel.dataset.status = inclinometer.status.toLowerCase();
+  }
+
+  resetInclinometerToReference() {
+    if (!this.canInteractWithPlumbBob()) return;
+
+    const plumbBob = this.state.plumbBob;
+    const anchor = plumbBob.cordAnchor;
+    plumbBob.isMoving = false;
+    plumbBob.isSelected = false;
+    plumbBob.movementState = "resting";
+    plumbBob.isHovered = false;
+    plumbBob.releasedAt = null;
+    this.canvas.classList.remove(
+      "is-plumb-bob-hovered",
+      "is-plumb-bob-dragging",
+      "is-measuring-segment-hovered"
+    );
+    this.updatePlumbBobPosition({
+      x: anchor.x,
+      y: this.state.environment.height * 0.52,
+    });
+    this.state.inclinometer.activeSegmentIndex = 0;
+    this.state.inclinometer.hoveredSegmentIndex = -1;
+    this.state.inclinometer.activatedAt = performance.now();
+    this.updateInclinometerReading();
+    this.updatePlumbBobHUD("Ready");
+    this.requestRender();
+  }
+
   requestRender() {
     if (!this.canInteractWithPlumbBob()) return;
     if (this.preferences.animations) {
@@ -1126,7 +1514,13 @@ class Game {
     ) return;
 
     this.lastRenderTime = time;
-    this.renderer.render(this.width, this.height, time, this.state.plumbBob);
+    this.renderer.render(
+      this.width,
+      this.height,
+      time,
+      this.state.plumbBob,
+      this.state.inclinometer
+    );
   }
 
   showScreen(screen, focusHeading = true) {
@@ -1214,7 +1608,8 @@ class Game {
     this.app.querySelector("#gameplay-folio").textContent = `LEVEL ${romanNumerals[levelIndex]}`;
     this.app.querySelector("#canvas-level-number").textContent = `NO. ${levelNumber}`;
     this.app.querySelector("#gameplay-message").textContent =
-      "Drag the plumb-bob along the measuring path, or focus the canvas and press Space to move it with the arrow keys.";
+      "Select a marked path segment to read its incline; move the plumb-bob to adjust the vertical reference. Focus the canvas and press Space, then use arrow keys to move it.";
+    this.updateInclinometerReading();
     this.updatePlumbBobHUD();
     this.updatePauseOverlay();
     this.showScreen("gameplay");
@@ -1235,7 +1630,8 @@ class Game {
         this.width,
         this.height,
         this.preferences.animations ? this.lastRenderTime : 0,
-        this.state.plumbBob
+        this.state.plumbBob,
+        this.state.inclinometer
       );
     }
   }
@@ -1255,7 +1651,8 @@ class Game {
       this.width,
       this.height,
       this.preferences.animations ? time : 0,
-      this.state.plumbBob
+      this.state.plumbBob,
+      this.state.inclinometer
     );
     this.scheduleFrame();
   }

@@ -133,7 +133,7 @@
           </div>
           <div class="instruction-list">
             <article class="instruction-item"><span class="instruction-mark" aria-hidden="true">⚖</span><div><h2>Keep your balance</h2><p>Use plumb-bobs to steady your loads as you travel.</p></div></article>
-            <article class="instruction-item"><span class="instruction-mark" aria-hidden="true">⌖</span><div><h2>Read the inclinometer</h2><p>Operate the measuring mechanisms to understand the path's angle.</p></div></article>
+            <article class="instruction-item"><span class="instruction-mark" aria-hidden="true">⌖</span><div><h2>Read the inclinometer</h2><p>Select a marked path segment to measure its incline against the plumb-bob's vertical reference.</p></div></article>
             <article class="instruction-item"><span class="instruction-mark" aria-hidden="true">⌁</span><div><h2>Follow the switchbacks</h2><p>Navigate steep, winding paths one careful step at a time.</p></div></article>
             <article class="instruction-item"><span class="instruction-mark" aria-hidden="true">◈</span><div><h2>Mind the weight</h2><p>Keep your loads upright; a tipping load can bring your journey to a halt.</p></div></article>
             <article class="instruction-item"><span class="instruction-mark" aria-hidden="true">↻</span><div><h2>Expect a change in gravity</h2><p>After every fifth player action, gravity turns 90° clockwise.</p></div></article>
@@ -204,8 +204,8 @@
               <span class="pause-icon" aria-hidden="true">Ⅱ</span> Pause
             </button>
           </div>
-          <p class="gameplay-intro" id="gameplay-message" aria-live="polite">Drag the plumb-bob along the measuring path, or focus the canvas and press Space to move it with the arrow keys.</p>
-          <div class="plumb-bob-hud" role="group" aria-label="Plumb-bob controls">
+          <p class="gameplay-intro" id="gameplay-message" aria-live="polite">Select a marked path segment to read its incline; move the plumb-bob to adjust the vertical reference.</p>
+          <div class="plumb-bob-hud" role="group" aria-label="Plumb-bob and inclinometer controls">
             <div class="plumb-bob-readout">
               <span class="plumb-bob-mark" aria-hidden="true">♢</span>
               <span class="plumb-bob-readout-copy">
@@ -213,7 +213,25 @@
                 <span id="plumb-bob-status" aria-live="polite" aria-atomic="true">Ready</span>
               </span>
             </div>
-            <p class="plumb-bob-hint">Drag to place <span aria-hidden="true">·</span> Space to select <span aria-hidden="true">·</span> Arrow keys to move</p>
+            <div class="measurement-readout" role="group" aria-label="Path inclination measurement" data-status="level">
+              <div class="measurement-main">
+                <span class="measurement-label">Inclination</span>
+                <strong id="measurement-angle">+0°</strong>
+                <span id="measurement-status" aria-live="polite" aria-atomic="true">LEVEL</span>
+              </div>
+              <div class="measurement-scale" role="group" aria-label="Major scale marks from minus ninety to plus ninety degrees">
+                <span>-90°</span><span>-60°</span><span>-30°</span><span>0°</span><span>+30°</span><span>+60°</span><span>+90°</span>
+              </div>
+              <div class="measurement-detail">
+                <span id="measurement-segment">First ledge</span>
+                <span id="measurement-direction">Level section</span>
+                <span id="measurement-reference">Plumb reference 0°</span>
+              </div>
+            </div>
+            <button class="measurement-reset" type="button" data-action="reset-measurement" aria-label="Reset plumb-bob and inclinometer to the level reference">
+              Reset reference
+            </button>
+            <p class="plumb-bob-hint">Select a marked segment <span aria-hidden="true">·</span> drag the bob <span aria-hidden="true">·</span> focus canvas: Space + arrows</p>
           </div>
           <div class="game-frame">
             <div class="frame-rule" aria-hidden="true"></div>
@@ -223,7 +241,7 @@
                 role="application"
                 tabindex="0"
                 aria-keyshortcuts="Space Enter ArrowLeft ArrowRight ArrowUp ArrowDown"
-                aria-label="Interactive illustrated parchment folio. Select the plumb-bob and move it with the arrow keys."
+                aria-label="Interactive parchment folio. Select a marked path segment to measure its incline, or move the plumb-bob to adjust the reference. Focus the canvas and press Space, then use arrow keys to move the plumb-bob."
               >
                 Your browser does not support the HTML canvas. Please use a modern browser.
               </canvas>

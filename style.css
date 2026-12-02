@@ -805,13 +805,13 @@ h1 {
 }
 
 .plumb-bob-hud {
-  min-height: 48px;
+  min-height: 58px;
   margin-bottom: 16px;
   padding: 7px 10px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 8px 16px;
   border-top: 1px solid var(--rule);
   border-bottom: 1px solid var(--rule);
   background: rgb(255 250 235 / 42%);
@@ -822,6 +822,7 @@ h1 {
   align-items: center;
   gap: 9px;
   flex: 0 0 auto;
+  min-width: 104px;
 }
 
 .plumb-bob-mark {
@@ -856,15 +857,129 @@ h1 {
 }
 
 .plumb-bob-hint {
-  margin: 0;
+  margin: 0 0 0 auto;
   color: var(--ink-soft);
-  font-size: 12px;
+  font-size: 11px;
   text-align: right;
+  flex: 1 1 210px;
 }
 
 .plumb-bob-hint span {
   padding: 0 3px;
   color: var(--gold);
+}
+
+.measurement-readout {
+  min-width: 0;
+  padding-left: 14px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "main detail"
+    "scale scale";
+  align-items: center;
+  gap: 3px 12px;
+  border-left: 1px solid var(--rule);
+  flex: 1 1 285px;
+}
+
+.measurement-main {
+  grid-area: main;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.measurement-label {
+  color: var(--burgundy);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.measurement-main strong {
+  color: var(--ink);
+  font-family: "IM Fell English", Georgia, serif;
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+#measurement-status {
+  padding: 3px 5px;
+  border: 1px solid rgb(168 132 72 / 55%);
+  color: #536345;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+
+.measurement-readout[data-status="ascending"] #measurement-status {
+  color: var(--burgundy);
+  border-color: rgb(112 47 57 / 45%);
+}
+
+.measurement-readout[data-status="descending"] #measurement-status {
+  color: #78512e;
+  border-color: rgb(120 81 46 / 48%);
+}
+
+.measurement-detail {
+  grid-area: detail;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 9px;
+  color: var(--ink-soft);
+  font-size: 10px;
+  line-height: 1.15;
+}
+
+#measurement-segment {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+#measurement-reference {
+  grid-column: 1 / -1;
+  color: var(--ink-soft);
+  font-size: 9px;
+}
+
+.measurement-scale {
+  grid-area: scale;
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  color: var(--ink-soft);
+  font-size: 8px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.measurement-scale span:nth-child(4) {
+  color: var(--burgundy);
+  font-weight: 600;
+}
+
+.measurement-reset {
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 1px solid var(--gold);
+  color: var(--burgundy);
+  background: rgb(255 250 235 / 58%);
+  cursor: pointer;
+  font-family: "Crimson Pro", Georgia, serif;
+  font-size: 13px;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.measurement-reset:hover,
+.measurement-reset:focus-visible {
+  border-color: var(--burgundy);
+  color: var(--paper-light);
+  background: var(--burgundy);
 }
 
 .game-frame {
@@ -992,6 +1107,10 @@ h1 {
 
 #game-canvas.is-plumb-bob-hovered {
   cursor: grab;
+}
+
+#game-canvas.is-measuring-segment-hovered:not(.is-plumb-bob-hovered) {
+  cursor: pointer;
 }
 
 #game-canvas.is-plumb-bob-dragging {
@@ -1232,13 +1351,47 @@ button:focus-visible {
   }
 
   .plumb-bob-hud {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 6px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
     margin-bottom: 13px;
   }
 
+  .plumb-bob-readout {
+    min-width: 0;
+  }
+
+  .measurement-readout {
+    grid-column: 1 / -1;
+    padding: 8px 0 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "main"
+      "scale"
+      "detail";
+    gap: 5px;
+    border-top: 1px solid var(--rule);
+    border-left: 0;
+  }
+
+  .measurement-scale {
+    font-size: 9px;
+  }
+
+  .measurement-detail {
+    grid-template-columns: 1fr auto;
+  }
+
+  .measurement-reset {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
   .plumb-bob-hint {
+    grid-column: 1 / -1;
+    margin: 0;
     font-size: 11px;
     text-align: left;
   }
