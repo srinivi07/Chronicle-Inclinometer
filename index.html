@@ -228,10 +228,23 @@
                 <span id="measurement-reference">Plumb reference 0°</span>
               </div>
             </div>
-            <button class="measurement-reset" type="button" data-action="reset-measurement" aria-label="Reset plumb-bob and inclinometer to the level reference">
+            <button class="measurement-reset" type="button" data-action="reset-measurement" aria-label="Reset plumb-bob and inclinometer to the current gravity reference">
               Reset reference
             </button>
             <p class="plumb-bob-hint">Choose a connected passage <span aria-hidden="true">·</span> drag cargo or bob <span aria-hidden="true">·</span> Space + arrows for bob</p>
+          </div>
+          <div class="gravity-hud" id="gravity-hud" data-direction="down" role="group" aria-label="Gravity direction and rotation countdown">
+            <div class="gravity-direction-readout">
+              <span class="gravity-label">Gravity</span>
+              <strong id="gravity-direction">DOWN</strong>
+              <span class="gravity-arrow" id="gravity-arrow" aria-hidden="true">↓</span>
+            </div>
+            <div class="gravity-action-readout">
+              <span class="gravity-label">Actions</span>
+              <strong><span id="gravity-action-count">0</span> / 5</strong>
+              <span id="gravity-next-shift">Next shift: 5 actions</span>
+            </div>
+            <span class="gravity-feedback" id="gravity-feedback" aria-live="polite" aria-atomic="true">A clockwise shift follows every five actions.</span>
           </div>
           <div class="balance-hud" data-stability="stable" role="group" aria-label="Weight distribution and balance">
             <div class="balance-state">

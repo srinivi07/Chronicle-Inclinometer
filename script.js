@@ -6,6 +6,13 @@ const GAME_CONFIG = Object.freeze({
   gravityQuarterTurns: 4,
 });
 
+const GRAVITY_DIRECTIONS = Object.freeze([
+  Object.freeze({ id: "down", label: "DOWN", vector: Object.freeze({ x: 0, y: 1 }) }),
+  Object.freeze({ id: "left", label: "LEFT", vector: Object.freeze({ x: -1, y: 0 }) }),
+  Object.freeze({ id: "up", label: "UP", vector: Object.freeze({ x: 0, y: -1 }) }),
+  Object.freeze({ id: "right", label: "RIGHT", vector: Object.freeze({ x: 1, y: 0 }) }),
+]);
+
 const PATH_SEGMENT_DEFINITIONS = Object.freeze([
   {
     id: "first-ledge",
@@ -140,6 +147,76 @@ const LOAD_DEFINITIONS = Object.freeze([
 
 function clampValue(value, minimum, maximum) {
   return Math.min(maximum, Math.max(minimum, value));
+}
+
+function initializeGravityDirection() {
+  const direction = GRAVITY_DIRECTIONS[0];
+  return {
+    direction: direction.id,
+    vector: { ...direction.vector },
+  };
+}
+
+function updateGravityVector(state) {
+  const direction = GRAVITY_DIRECTIONS.find((candidate) => candidate.id === state.gravityDirection);
+  if (!direction) throw new Error(`Unknown gravity direction: ${state.gravityDirection}`);
+  state.gravityVector = { ...direction.vector };
+  return state.gravityVector;
+}
+
+function checkGravityActionThreshold(state) {
+  return state.actionCount >= state.actionsPerGravityTurn;
+}
+
+function rotateGravityClockwise(state) {
+  const currentIndex = GRAVITY_DIRECTIONS.findIndex(
+    (direction) => direction.id === state.gravityDirection
+  );
+  if (currentIndex < 0) throw new Error(`Unknown gravity direction: ${state.gravityDirection}`);
+  const nextIndex = (currentIndex + 1) % GRAVITY_DIRECTIONS.length;
+  state.gravityDirection = GRAVITY_DIRECTIONS[nextIndex].id;
+  state.gravityQuarterTurns = nextIndex;
+  state.gravityRotationCount += 1;
+  return updateGravityVector(state);
+}
+
+function getPlumbBobGravityTarget(state) {
+  const bob = state.plumbBob;
+  const bounds = state.environment.playableBounds;
+  const reach = 150;
+  return {
+    x: clampValue(
+      bob.cordAnchor.x + state.gravityVector.x * reach,
+      bounds.left + bob.radius,
+      bounds.right - bob.radius
+    ),
+    y: clampValue(
+      bob.cordAnchor.y + state.gravityVector.y * reach,
+      bounds.top + bob.radius * 1.3,
+      bounds.bottom - bob.radius * 1.4
+    ),
+  };
+}
+
+function updatePlumbBobGravityBehaviour(state, animationsEnabled) {
+  const bob = state.plumbBob;
+  const target = getPlumbBobGravityTarget(state);
+  const distance = Math.hypot(target.x - bob.position.x, target.y - bob.position.y);
+  bob.targetPosition.x = target.x;
+  bob.targetPosition.y = target.y;
+  bob.velocity.x = 0;
+  bob.velocity.y = 0;
+
+  if (!animationsEnabled) {
+    bob.previousPosition.x = bob.position.x;
+    bob.previousPosition.y = bob.position.y;
+    bob.position.x = target.x;
+    bob.position.y = target.y;
+    bob.isSettling = false;
+    return;
+  }
+
+  bob.isSettling = distance > BOB_MOVEMENT.snapDistance;
 }
 
 function createLoadObjects() {
@@ -407,16 +484,18 @@ function getPathSegmentAngle(segment) {
   );
 }
 
-function getPlumbReferenceAngle(plumbBob) {
+function getPlumbReferenceAngle(plumbBob, gravityVector = { x: 0, y: 1 }) {
   const horizontalOffset = plumbBob.position.x - plumbBob.cordAnchor.x;
   const verticalOffset = plumbBob.position.y - plumbBob.cordAnchor.y;
   if (Math.hypot(horizontalOffset, verticalOffset) < 1) return 0;
-  return Math.atan2(horizontalOffset, verticalOffset) * (180 / Math.PI);
+  const bobAngle = Math.atan2(horizontalOffset, verticalOffset);
+  const gravityAngle = Math.atan2(gravityVector.x, gravityVector.y);
+  return (bobAngle - gravityAngle) * (180 / Math.PI);
 }
 
-function calculateInclinometerReading(segment, plumbBob) {
+function calculateInclinometerReading(segment, plumbBob, gravityVector) {
   const pathAngle = getPathSegmentAngle(segment);
-  const referenceAngle = getPlumbReferenceAngle(plumbBob);
+  const referenceAngle = getPlumbReferenceAngle(plumbBob, gravityVector);
   const angle = clampValue(pathAngle - referenceAngle, -90, 90);
   const status = Math.abs(angle) <= LEVEL_ANGLE_TOLERANCE
     ? "LEVEL"
@@ -593,10 +672,15 @@ function calculateBalancePhysics(physics, objects, inclinationDegrees) {
   };
 }
 
+function applyGravityToPhysics(physics, gravityVector, objects, inclinationDegrees) {
+  physics.gravityDirection = { ...gravityVector };
+  return calculateBalancePhysics(physics, objects, inclinationDegrees);
+}
+
 function createPlumbBob(environment) {
   const position = {
-    x: environment.width * 0.485,
-    y: environment.height * 0.52,
+    x: environment.width * 0.5,
+    y: environment.height * 0.74,
   };
 
   return {
@@ -613,7 +697,7 @@ function createPlumbBob(environment) {
     weight: 1.25,
     visible: true,
     active: false,
-    cordAnchor: { x: environment.width * 0.5, y: environment.height * 0.21 },
+    cordAnchor: { x: environment.width * 0.5, y: environment.height * 0.5 },
     dragOffset: { x: 0, y: 0 },
     releasedAt: null,
   };
@@ -651,6 +735,10 @@ class GameState {
     };
     this.actionCount = 0;
     this.gravityQuarterTurns = 0;
+    this.gravityRotationCount = 0;
+    const gravity = initializeGravityDirection();
+    this.gravityDirection = gravity.direction;
+    this.gravityVector = gravity.vector;
   }  
 
   startLevel(levelIndex) {
@@ -674,6 +762,10 @@ class GameState {
     this.balancePhysics = createBalancePhysics(this.environment);
     this.actionCount = 0;
     this.gravityQuarterTurns = 0;
+    this.gravityRotationCount = 0;
+    const gravity = initializeGravityDirection();
+    this.gravityDirection = gravity.direction;
+    this.gravityVector = gravity.vector;
     return true;
   }
 }
@@ -686,7 +778,16 @@ class FolioRenderer {
     this.sceneHeight = environment.height;
   }
 
-  render(width, height, time = 0, plumbBob = null, inclinometer = null, route = null, loads = []) {
+  render(
+    width,
+    height,
+    time = 0,
+    plumbBob = null,
+    inclinometer = null,
+    route = null,
+    loads = [],
+    gravityAngle = 0
+  ) {
     const ctx = this.context;
     ctx.clearRect(0, 0, width, height);
     this.drawBackground(ctx, width, height);
@@ -709,10 +810,10 @@ class FolioRenderer {
     this.drawInclinometer(ctx, time, inclinometer);
     this.drawGameplayInterface(ctx);
     this.drawRoutePlayer(ctx, route);
-    this.drawLoads(ctx, loads, time);
+    this.drawLoads(ctx, loads, time, gravityAngle);
     if (plumbBob && plumbBob.visible) {
-      this.drawRope(ctx, plumbBob);
-      this.drawPlumbBob(ctx, plumbBob, time);
+      this.drawRope(ctx, plumbBob, gravityAngle);
+      this.drawPlumbBob(ctx, plumbBob, time, gravityAngle);
     }
     ctx.restore();
   }
@@ -1096,7 +1197,7 @@ class FolioRenderer {
     ctx.restore();
   }
 
-  drawLoads(ctx, loads, time) {
+  drawLoads(ctx, loads, time, gravityAngle) {
     if (!Array.isArray(loads)) return;
     for (const load of loads) {
       if (!load.visible) continue;
@@ -1107,6 +1208,7 @@ class FolioRenderer {
       const top = -height / 2;
       ctx.save();
       ctx.translate(x, y);
+      ctx.rotate(gravityAngle);
       if (load.isSelected) {
         const pulse = 0.62 + Math.sin(time / 360) * 0.08;
         ctx.strokeStyle = `rgba(168, 132, 72, ${pulse})`;
@@ -1637,18 +1739,20 @@ class FolioRenderer {
     ctx.restore();
   }
 
-  drawRope(ctx, plumbBob) {
+  drawRope(ctx, plumbBob, gravityAngle) {
     const anchor = plumbBob.cordAnchor;
     const position = plumbBob.position;
-    const endY = position.y - plumbBob.radius * 1.12;
-    const bend = Math.max(9, Math.abs(position.x - anchor.x) * 0.045);
+    const gravity = { x: -Math.sin(gravityAngle), y: Math.cos(gravityAngle) };
+    const endX = position.x - gravity.x * plumbBob.radius * 1.12;
+    const endY = position.y - gravity.y * plumbBob.radius * 1.12;
+    const bend = Math.max(4, Math.hypot(position.x - anchor.x, position.y - anchor.y) * 0.025);
     const traceRope = () => {
       ctx.beginPath();
       ctx.moveTo(anchor.x, anchor.y);
       ctx.quadraticCurveTo(
-        (anchor.x + position.x) / 2,
-        anchor.y + bend,
-        position.x,
+        (anchor.x + endX) / 2 - gravity.y * bend,
+        (anchor.y + endY) / 2 + gravity.x * bend,
+        endX,
         endY
       );
     };
@@ -1683,7 +1787,7 @@ class FolioRenderer {
     ctx.restore();
   }
 
-  drawPlumbBob(ctx, plumbBob, time) {
+  drawPlumbBob(ctx, plumbBob, time, gravityAngle) {
     const { x, y } = plumbBob.position;
     const radius = plumbBob.radius;
     const releaseAge = plumbBob.releasedAt === null ? Infinity : time - plumbBob.releasedAt;
@@ -1692,6 +1796,7 @@ class FolioRenderer {
 
     ctx.save();
     ctx.translate(x, y);
+    ctx.rotate(gravityAngle);
     ctx.scale(releaseScale, releaseScale);
 
     if (plumbBob.isSelected || plumbBob.isHovered) {
@@ -1823,6 +1928,17 @@ class Game {
     this.lastRenderTime = 0;
     this.activePointerId = null;
     this.activeLoadId = null;
+    this.activeInteractionStartPosition = null;
+    this.keyboardInteractionStartPosition = null;
+    this.gravityRotation = {
+      fromAngle: 0,
+      toAngle: 0,
+      startedAt: 0,
+      duration: 620,
+      active: false,
+      pendingTurns: 0,
+      messageUntil: 0,
+    };
     this.routeOptionSignature = "";
     this.loadCardSignature = "";
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -1832,12 +1948,13 @@ class Game {
     this.canvas.addEventListener("pointermove", (event) => this.handlePointerMove(event));
     this.canvas.addEventListener("pointerleave", () => this.handlePointerLeave());
     this.canvas.addEventListener("pointerup", (event) => this.handlePointerUp(event));
-    this.canvas.addEventListener("pointercancel", (event) => this.handlePointerUp(event));
+    this.canvas.addEventListener("pointercancel", () => this.cancelPlumbBobInteraction());
     this.canvas.addEventListener("lostpointercapture", (event) => this.handleLostPointerCapture(event));
     this.canvas.addEventListener("keydown", (event) => this.handleCanvasKeyDown(event));
     this.resizeObserver.observe(this.canvas);
     this.updatePreferenceControls();
     this.updateInclinometerReading();
+    this.updateGravityHUD();
     this.updateRouteHUD();
     this.updateLoadHUD();
     this.showScreen("menu", false);
@@ -1959,6 +2076,111 @@ class Game {
       && plumbBob.visible;
   }
 
+  registerPlayerAction() {
+    this.state.actionCount += 1;
+    if (checkGravityActionThreshold(this.state)) {
+      this.rotateGravityClockwise();
+      return;
+    }
+    this.updateGravityHUD();
+  }
+
+  rotateGravityClockwise() {
+    const now = performance.now();
+    rotateGravityClockwise(this.state);
+    this.state.actionCount = 0;
+    if (this.gravityRotation.active && this.preferences.animations) {
+      this.gravityRotation.pendingTurns += 1;
+    } else {
+      const currentAngle = this.getGravityVisualAngle(now);
+      this.gravityRotation.fromAngle = currentAngle;
+      this.gravityRotation.toAngle = currentAngle + Math.PI / 2;
+      this.gravityRotation.startedAt = now;
+      this.gravityRotation.active = this.preferences.animations;
+      this.gravityRotation.pendingTurns = 0;
+    }
+    this.gravityRotation.messageUntil = this.preferences.animations ? now + 1300 : 0;
+    if (!this.gravityRotation.active) {
+      this.gravityRotation.fromAngle = this.gravityRotation.toAngle;
+    }
+
+    updatePlumbBobGravityBehaviour(this.state, this.preferences.animations);
+    this.updateGravityHUD();
+    this.updateInclinometerReading();
+    this.requestRender();
+  }
+
+  getGravityVisualAngle(time) {
+    const rotation = this.gravityRotation;
+    if (!rotation.active) return rotation.toAngle;
+    if (time <= rotation.startedAt) return rotation.fromAngle;
+    const progress = clampValue((time - rotation.startedAt) / rotation.duration, 0, 1);
+    const eased = progress * progress * (3 - 2 * progress);
+    return rotation.fromAngle + (rotation.toAngle - rotation.fromAngle) * eased;
+  }
+
+  advanceGravityRotation(time) {
+    if (this.gravityRotation.active && time - this.gravityRotation.startedAt >= this.gravityRotation.duration) {
+      this.gravityRotation.fromAngle = this.gravityRotation.toAngle;
+      if (this.gravityRotation.pendingTurns > 0) {
+        this.gravityRotation.pendingTurns -= 1;
+        this.gravityRotation.toAngle += Math.PI / 2;
+        this.gravityRotation.startedAt = time;
+      } else {
+        this.gravityRotation.active = false;
+      }
+      this.updateGravityHUD();
+      if (!this.gravityRotation.active) this.updateBalanceHUD();
+    }
+    if (
+      !this.gravityRotation.active
+      && this.gravityRotation.messageUntil > 0
+      && time >= this.gravityRotation.messageUntil
+    ) {
+      this.gravityRotation.messageUntil = 0;
+      this.updateGravityHUD();
+    }
+  }
+
+  updateGravityHUD() {
+    const directionElement = this.app.querySelector("#gravity-direction");
+    const arrowElement = this.app.querySelector("#gravity-arrow");
+    const actionCountElement = this.app.querySelector("#gravity-action-count");
+    const remainingElement = this.app.querySelector("#gravity-next-shift");
+    const feedbackElement = this.app.querySelector("#gravity-feedback");
+    const panel = this.app.querySelector("#gravity-hud");
+    if (
+      !directionElement
+      || !arrowElement
+      || !actionCountElement
+      || !remainingElement
+      || !feedbackElement
+      || !panel
+    ) return;
+
+    const direction = GRAVITY_DIRECTIONS.find(
+      (candidate) => candidate.id === this.state.gravityDirection
+    );
+    if (!direction) throw new Error(`Unknown gravity direction: ${this.state.gravityDirection}`);
+
+    directionElement.textContent = direction.label;
+    arrowElement.textContent = "↓";
+    arrowElement.style.setProperty(
+      "--gravity-rotation",
+      `${this.state.gravityRotationCount * 90}deg`
+    );
+    actionCountElement.textContent = String(this.state.actionCount);
+    const remaining = this.state.actionsPerGravityTurn - this.state.actionCount;
+    remainingElement.textContent = `Next shift: ${remaining} ${remaining === 1 ? "action" : "actions"}`;
+    panel.dataset.direction = direction.id;
+    panel.classList.toggle("is-shifting", this.gravityRotation.active);
+    feedbackElement.textContent = this.gravityRotation.active
+      ? "Gravity Shifted! Recalculating balance."
+      : performance.now() < this.gravityRotation.messageUntil
+        ? "Gravity Shifted!"
+        : "A clockwise shift follows every five actions.";
+  }
+
   canvasPointToScene(clientX, clientY) {
     const bounds = this.canvas.getBoundingClientRect();
     if (bounds.width === 0 || bounds.height === 0) return null;
@@ -2010,6 +2232,7 @@ class Game {
 
         this.activePointerId = event.pointerId;
         this.activeLoadId = load.id;
+        this.activeInteractionStartPosition = { ...load.position };
         load.isSelected = true;
         load.isMoving = true;
         load.isSettling = false;
@@ -2041,6 +2264,7 @@ class Game {
     event.preventDefault();
     const plumbBob = this.state.plumbBob;
     this.activePointerId = event.pointerId;
+    this.activeInteractionStartPosition = { ...plumbBob.position };
     plumbBob.isSelected = true;
     plumbBob.isMoving = true;
     plumbBob.isSettling = false;
@@ -2250,6 +2474,7 @@ class Game {
       this.updateLoadHUD(`${load.label} returned to staging.`);
     }
     this.updateBalanceState();
+    this.registerPlayerAction();
   }
 
   updateCarriedLoadPositions() {
@@ -2302,10 +2527,12 @@ class Game {
       const delta = Math.min(deltaTime, 0.05);
       const accelerationX =
         (load.targetPosition.x - load.position.x) * LOAD_MOVEMENT.spring
-        - load.velocity.x * LOAD_MOVEMENT.damping;
+        - load.velocity.x * LOAD_MOVEMENT.damping
+        + this.state.gravityVector.x * load.weight * 4;
       const accelerationY =
         (load.targetPosition.y - load.position.y) * LOAD_MOVEMENT.spring
-        - load.velocity.y * LOAD_MOVEMENT.damping;
+        - load.velocity.y * LOAD_MOVEMENT.damping
+        + this.state.gravityVector.y * load.weight * 4;
       load.velocity.x += accelerationX * delta;
       load.velocity.y += accelerationY * delta;
 
@@ -2549,6 +2776,7 @@ class Game {
       }
       refreshRouteSegmentStates(route);
       this.updateInclinometerReading();
+      this.registerPlayerAction();
     }
 
     updateRouteProgress(route);
@@ -2692,7 +2920,7 @@ class Game {
   }
 
   handleLostPointerCapture(event) {
-    this.finishPlumbBobInteraction(event.pointerId);
+    if (this.activePointerId === event.pointerId) this.cancelPlumbBobInteraction();
   }
 
   finishPlumbBobInteraction(pointerId) {
@@ -2700,8 +2928,11 @@ class Game {
 
     if (this.activeLoadId) {
       const load = this.state.loads.find((candidate) => candidate.id === this.activeLoadId);
+      const startPosition = this.activeInteractionStartPosition;
+      const finalPosition = load?.isSettling ? load.targetPosition : load?.position;
       this.activePointerId = null;
       this.activeLoadId = null;
+      this.activeInteractionStartPosition = null;
       if (load) {
         load.isMoving = false;
         load.movementStatus = load.isSettling ? "settling" : "resting";
@@ -2710,12 +2941,23 @@ class Game {
       if (this.canvas.hasPointerCapture(pointerId)) this.canvas.releasePointerCapture(pointerId);
       this.updateBalanceState();
       this.updateLoadHUD("Weight distribution updated.");
+      if (
+        startPosition
+        && finalPosition
+        && Math.hypot(finalPosition.x - startPosition.x, finalPosition.y - startPosition.y) > 1
+      ) {
+        this.registerPlayerAction();
+      }
       this.requestRender();
       return;
     }
 
     const plumbBob = this.state.plumbBob;
+    const startPosition = this.activeInteractionStartPosition
+      ?? this.keyboardInteractionStartPosition;
+    const finalPosition = plumbBob.isSettling ? plumbBob.targetPosition : plumbBob.position;
     this.activePointerId = null;
+    this.activeInteractionStartPosition = null;
     plumbBob.isMoving = false;
     plumbBob.isSelected = false;
     plumbBob.movementState = "resting";
@@ -2725,6 +2967,12 @@ class Game {
     if (this.canvas.hasPointerCapture(pointerId)) {
       this.canvas.releasePointerCapture(pointerId);
     }
+    if (
+      startPosition
+      && Math.hypot(finalPosition.x - startPosition.x, finalPosition.y - startPosition.y) > 1
+    ) {
+      this.registerPlayerAction();
+    }
     this.requestRender();
   }
 
@@ -2732,8 +2980,29 @@ class Game {
     const pointerId = this.activePointerId;
     const activeLoad = this.state.loads.find((load) => load.id === this.activeLoadId);
     const plumbBob = this.state.plumbBob;
+    const startPosition = this.activeInteractionStartPosition
+      ?? this.keyboardInteractionStartPosition;
     this.activePointerId = null;
     this.activeLoadId = null;
+    this.activeInteractionStartPosition = null;
+    if (startPosition && activeLoad) {
+      activeLoad.position.x = startPosition.x;
+      activeLoad.position.y = startPosition.y;
+      activeLoad.previousPosition.x = startPosition.x;
+      activeLoad.previousPosition.y = startPosition.y;
+      activeLoad.targetPosition.x = startPosition.x;
+      activeLoad.targetPosition.y = startPosition.y;
+    } else if (startPosition) {
+      plumbBob.position.x = startPosition.x;
+      plumbBob.position.y = startPosition.y;
+      plumbBob.previousPosition.x = startPosition.x;
+      plumbBob.previousPosition.y = startPosition.y;
+      plumbBob.targetPosition.x = startPosition.x;
+      plumbBob.targetPosition.y = startPosition.y;
+      plumbBob.velocity.x = 0;
+      plumbBob.velocity.y = 0;
+      plumbBob.isSettling = false;
+    }
     plumbBob.isMoving = false;
     plumbBob.isSelected = false;
     plumbBob.isHovered = false;
@@ -2746,6 +3015,9 @@ class Game {
       activeLoad.velocity.y = 0;
       activeLoad.movementStatus = "resting";
     }
+    this.keyboardInteractionStartPosition = null;
+    this.updateInclinometerReading();
+    this.updateBalanceState();
     this.state.inclinometer.hoveredSegmentIndex = -1;
     this.canvas.classList.remove(
       "is-plumb-bob-dragging",
@@ -2786,10 +3058,12 @@ class Game {
     const delta = Math.min(deltaTime, 0.05);
     const accelerationX =
       (plumbBob.targetPosition.x - plumbBob.position.x) * BOB_MOVEMENT.spring
-      - plumbBob.velocity.x * BOB_MOVEMENT.damping;
+      - plumbBob.velocity.x * BOB_MOVEMENT.damping
+      + this.state.gravityVector.x * 9;
     const accelerationY =
       (plumbBob.targetPosition.y - plumbBob.position.y) * BOB_MOVEMENT.spring
-      - plumbBob.velocity.y * BOB_MOVEMENT.damping;
+      - plumbBob.velocity.y * BOB_MOVEMENT.damping
+      + this.state.gravityVector.y * 9;
     plumbBob.velocity.x += accelerationX * delta;
     plumbBob.velocity.y += accelerationY * delta;
 
@@ -2839,11 +3113,20 @@ class Game {
       if (event.repeat) return;
       event.preventDefault();
       if (plumbBob.isSelected && plumbBob.movementState === "keyboard") {
+        const startPosition = this.keyboardInteractionStartPosition;
+        const finalPosition = plumbBob.isSettling ? plumbBob.targetPosition : plumbBob.position;
         plumbBob.isMoving = false;
         plumbBob.isSelected = false;
         plumbBob.movementState = "resting";
         plumbBob.releasedAt = performance.now();
+        this.keyboardInteractionStartPosition = null;
         this.updatePlumbBobHUD("Position set");
+        if (
+          startPosition
+          && Math.hypot(finalPosition.x - startPosition.x, finalPosition.y - startPosition.y) > 1
+        ) {
+          this.registerPlayerAction();
+        }
       } else {
         plumbBob.isMoving = true;
         plumbBob.isSettling = false;
@@ -2853,6 +3136,7 @@ class Game {
         plumbBob.velocity.y = 0;
         plumbBob.isSelected = true;
         plumbBob.movementState = "keyboard";
+        this.keyboardInteractionStartPosition = { ...plumbBob.position };
         this.updatePlumbBobHUD("Selected · use arrow keys, Enter to place");
       }
       this.requestRender();
@@ -2926,7 +3210,7 @@ class Game {
     const segment = segments[inclinometer.activeSegmentIndex];
     if (!segment) return;
 
-    const reading = calculateInclinometerReading(segment, plumbBob);
+    const reading = calculateInclinometerReading(segment, plumbBob, this.state.gravityVector);
     const now = performance.now();
     if (Math.abs(reading.angle - inclinometer.angle) > 0.01) {
       inclinometer.fromAngle = this.getNeedleAngleAt(now);
@@ -2940,8 +3224,9 @@ class Game {
 
   updateBalanceState() {
     const physics = this.state.balancePhysics;
-    const reading = calculateBalancePhysics(
+    const reading = applyGravityToPhysics(
       physics,
+      this.state.gravityVector,
       getBalancingObjects(this.state),
       this.state.inclinometer.angle
     );
@@ -2966,8 +3251,11 @@ class Game {
     const meterValue = Math.round(clampValue(physics.leverArm, -BALANCE_INDICATOR_RANGE, BALANCE_INDICATOR_RANGE));
     const markerPercent = 50 + (meterValue / BALANCE_INDICATOR_RANGE) * 50;
     const values = [
-      [statusElement, physics.stability],
-      [feedbackElement, physics.message],
+      [statusElement, this.gravityRotation.active ? "GRAVITY CHANGING" : physics.stability],
+      [
+        feedbackElement,
+        this.gravityRotation.active ? "Recalculating balance…" : physics.message,
+      ],
       [weightElement, physics.totalWeight.toFixed(2)],
       [distributionElement, distribution],
     ];
@@ -2975,7 +3263,7 @@ class Game {
       if (element.textContent !== value) element.textContent = value;
     }
 
-    const stability = physics.stability.toLowerCase();
+    const stability = this.gravityRotation.active ? "changing" : physics.stability.toLowerCase();
     if (panel.dataset.stability !== stability) panel.dataset.stability = stability;
     const markerPosition = `${markerPercent}%`;
     if (marker.style.left !== markerPosition) marker.style.left = markerPosition;
@@ -3015,7 +3303,7 @@ class Game {
     if (!this.canInteractWithPlumbBob()) return;
 
     const plumbBob = this.state.plumbBob;
-    const anchor = plumbBob.cordAnchor;
+    const startPosition = { ...plumbBob.position };
     plumbBob.isMoving = false;
     plumbBob.isSettling = false;
     plumbBob.isSelected = false;
@@ -3029,14 +3317,17 @@ class Game {
       "is-plumb-bob-dragging",
       "is-measuring-segment-hovered"
     );
-    this.updatePlumbBobPosition({
-      x: anchor.x,
-      y: this.state.environment.height * 0.52,
-    }, true);
+    this.updatePlumbBobPosition(getPlumbBobGravityTarget(this.state), true);
     this.state.inclinometer.hoveredSegmentIndex = -1;
     this.state.inclinometer.activatedAt = performance.now();
     this.updateInclinometerReading();
     this.updatePlumbBobHUD("Ready");
+    if (Math.hypot(
+      plumbBob.position.x - startPosition.x,
+      plumbBob.position.y - startPosition.y
+    ) > 1) {
+      this.registerPlayerAction();
+    }
     this.requestRender();
   }
 
@@ -3067,7 +3358,8 @@ class Game {
       this.state.plumbBob,
       this.state.inclinometer,
       this.state.route,
-      this.state.loads
+      this.state.loads,
+      this.getGravityVisualAngle(time)
     );
   }
 
@@ -3152,6 +3444,12 @@ class Game {
 
   startLevel(levelIndex) {
     if (!this.state.startLevel(levelIndex)) return;
+    this.gravityRotation.fromAngle = 0;
+    this.gravityRotation.toAngle = 0;
+    this.gravityRotation.startedAt = 0;
+    this.gravityRotation.active = false;
+    this.gravityRotation.pendingTurns = 0;
+    this.gravityRotation.messageUntil = 0;
 
     const levelNames = ["The First Balance", "The Crooked Path", "Weight of Secrets", "Turning Gravity", "The Final Manuscript"];
     const romanNumerals = ["I", "II", "III", "IV", "V"];
@@ -3163,6 +3461,7 @@ class Game {
       "Choose the highlighted connected passage and travel to the next junction. Move the plumb-bob to monitor balance and inclination.";
     this.updateInclinometerReading();
     this.updatePlumbBobHUD();
+    this.updateGravityHUD();
     this.loadCardSignature = "";
     this.updateLoadHUD("Select a load from the cards or the trail to inspect it.");
     this.updateRouteHUD();
@@ -3188,7 +3487,10 @@ class Game {
         this.state.plumbBob,
         this.state.inclinometer,
         this.state.route,
-        this.state.loads
+        this.state.loads,
+        this.getGravityVisualAngle(
+          this.preferences.animations ? this.lastRenderTime : 0
+        )
       );
     }
   }
@@ -3209,6 +3511,7 @@ class Game {
     this.advanceRouteMovement(deltaTime);
     this.advancePlumbBobMovement(deltaTime);
     this.advanceLoadMovement(deltaTime);
+    this.advanceGravityRotation(time);
     this.updateBalanceState();
     this.lastRenderTime = time;
     this.renderer.render(
@@ -3218,7 +3521,8 @@ class Game {
       this.state.plumbBob,
       this.state.inclinometer,
       this.state.route,
-      this.state.loads
+      this.state.loads,
+      this.getGravityVisualAngle(this.preferences.animations ? time : 0)
     );
     this.scheduleFrame();
   }
