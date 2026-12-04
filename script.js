@@ -80,12 +80,22 @@ const PATH_SEGMENT_DEFINITIONS = Object.freeze([
 ]);
 
 const PATH_HIT_RADIUS = 42;
+const PATHWAY_HALF_WIDTH = 37;
 const PATH_CURVE_SAMPLES = 16;
+const COLLISION_STEP_SIZE = 5;
+const ROUTE_PLAYER_COLLISION_BODY = Object.freeze({
+  id: "route-player",
+  collisionKind: "player",
+  collisionShape: "circle",
+  radius: 11,
+});
 const ROUTE_SPEED = 185;
 const ROUTE_NODE_TOLERANCE = 0.01;
-const LOAD_CARAVAN_SPACING = 36;
+const LOAD_CARAVAN_SPACING = 60;
+const LOAD_STAGING_LANE_OFFSET = 34;
+const LOAD_STAGING_TRANSITION_DISTANCE = 20;
 const MAX_CARAVAN_LOADS = 2;
-const LOAD_DESTINATION_ZONE_DISTANCE = 80;
+const LOAD_DELIVERY_SPACING = 52;
 const NEEDLE_TRANSITION_MS = 260;
 const LEVEL_ANGLE_TOLERANCE = 5;
 const BALANCE_THRESHOLDS = Object.freeze({
@@ -117,7 +127,7 @@ const LOAD_DEFINITIONS = Object.freeze([
     type: "bundle",
     weight: 0.65,
     dimensions: { width: 32, height: 24 },
-    position: { x: 82, y: 454 },
+    position: { x: 142, y: 454 },
   },
   {
     id: "supply-crate",
@@ -125,7 +135,7 @@ const LOAD_DEFINITIONS = Object.freeze([
     type: "crate",
     weight: 1.4,
     dimensions: { width: 36, height: 30 },
-    position: { x: 123, y: 454 },
+    position: { x: 184, y: 454 },
   },
   {
     id: "heavy-cargo-box",
@@ -133,7 +143,7 @@ const LOAD_DEFINITIONS = Object.freeze([
     type: "heavy",
     weight: 2.7,
     dimensions: { width: 42, height: 34 },
-    position: { x: 171, y: 454 },
+    position: { x: 228, y: 454 },
   },
   {
     id: "sealed-manuscript-case",
@@ -141,7 +151,7 @@ const LOAD_DEFINITIONS = Object.freeze([
     type: "folio",
     weight: 1.8,
     dimensions: { width: 40, height: 26 },
-    position: { x: 218, y: 454 },
+    position: { x: 275, y: 454 },
   },
 ]);
 
@@ -214,10 +224,11 @@ const ENVIRONMENTAL_OBSTACLE_DEFINITIONS = Object.freeze([
     id: "fallen-parchment-lower-ascent",
     type: "fallen-parchment",
     label: "Fallen parchment",
-    position: { x: 330, y: 389 },
+    position: { x: 330, y: 463 },
     dimensions: { width: 30, height: 20 },
     segmentId: "lower-ascent",
     warningRadius: 56,
+    solid: true,
   },
   {
     id: "stone-block-middle-traverse",
@@ -227,15 +238,17 @@ const ENVIRONMENTAL_OBSTACLE_DEFINITIONS = Object.freeze([
     dimensions: { width: 22, height: 19 },
     segmentId: "middle-traverse",
     warningRadius: 58,
+    solid: true,
   },
   {
     id: "broken-seal-upper-descent",
     type: "broken-seal",
     label: "Broken manuscript seal",
-    position: { x: 600, y: 225 },
+    position: { x: 636, y: 303 },
     dimensions: { width: 21, height: 21 },
     segmentId: "upper-descent",
     warningRadius: 58,
+    solid: true,
   },
   {
     id: "ink-stain-crooked-rise",
@@ -245,15 +258,17 @@ const ENVIRONMENTAL_OBSTACLE_DEFINITIONS = Object.freeze([
     dimensions: { width: 31, height: 17 },
     segmentId: "crooked-rise",
     warningRadius: 60,
+    solid: false,
   },
   {
     id: "wooden-barrier-summit-ascent",
     type: "wooden-barrier",
     label: "Ancient wooden barrier",
-    position: { x: 724, y: 219 },
+    position: { x: 780, y: 225 },
     dimensions: { width: 35, height: 10 },
     segmentId: "summit-ascent",
     warningRadius: 62,
+    solid: true,
   },
 ]);
 
@@ -288,8 +303,10 @@ function createEnvironmentalObstacles() {
     ...definition,
     position: { ...definition.position },
     dimensions: { ...definition.dimensions },
+    collisionKind: "obstacle",
     active: true,
     blocksRoute: false,
+    solid: definition.solid !== false,
     interactionStatus: "idle",
   }));
 }
@@ -330,12 +347,12 @@ function updateInkOpacity(environmental, deltaTime) {
   }
 }
 
-function isRouteSegmentBlocked(environmental, segmentId) {
-  return environmental.obstacles.some((obstacle) =>
-    obstacle.active
-    && obstacle.blocksRoute
-    && obstacle.segmentId === segmentId
+function isRouteSegmentBlocked(environmental, segmentId, segment = null) {
+  const explicitlyBlocked = environmental.obstacles.some((obstacle) =>
+    obstacle.active && obstacle.blocksRoute && obstacle.segmentId === segmentId
   );
+  return explicitlyBlocked
+    || Boolean(segment && detectSegmentObstacleCollision(segment, ROUTE_PLAYER_COLLISION_BODY, environmental.obstacles));
 }
 
 function getBlockedRouteSegmentIds(environmental) {
@@ -348,7 +365,7 @@ function getBlockedRouteSegmentIds(environmental) {
 
 function getTraversableRouteSegments(route, environmental) {
   return getAvailableRouteSegments(route).filter(
-    (segment) => !isRouteSegmentBlocked(environmental, segment.id)
+    (segment) => !isRouteSegmentBlocked(environmental, segment.id, segment)
   );
 }
 
@@ -401,10 +418,14 @@ function getEnvironmentalFeedback(state) {
     && zone.opacity >= INK_WARNING_THRESHOLD
     && zone.interactionStatus === "nearby"
   );
-  const blocked = environmental.obstacles.find((obstacle) =>
-    obstacle.active
-    && obstacle.blocksRoute
-    && (obstacle.segmentId === currentSegmentId || obstacle.interactionStatus === "blocked")
+  const currentSegment = route.segments.find((segment) => segment.id === currentSegmentId);
+  const blocked = currentSegmentId && (
+    isRouteSegmentBlocked(environmental, currentSegmentId, currentSegment)
+    || environmental.obstacles.some((obstacle) =>
+      obstacle.active
+      && obstacle.blocksRoute
+      && obstacle.interactionStatus === "blocked"
+    )
   );
   const safeAvailable = getTraversableRouteSegments(route, environmental).length > 0;
 
@@ -449,6 +470,280 @@ function getEnvironmentalFeedback(state) {
     status: "safe",
     headline: "SAFE PATHWAY",
     message: route.completed ? "Destination reached." : "Safe Passage Available.",
+  };
+}
+
+function createCollisionState() {
+  return {
+    activeByObject: new Map(),
+    highlightedUntil: new Map(),
+    feedback: "",
+    feedbackUntil: 0,
+  };
+}
+
+function createCollisionBoundary(object, position = object.position) {
+  const shape = object.collisionShape
+    ?? (Number.isFinite(object.radius) ? "circle" : "rectangle");
+  return {
+    id: object.id,
+    collisionKind: object.collisionKind ?? "object",
+    shape,
+    x: position.x,
+    y: position.y,
+    radius: shape === "circle" ? object.radius : 0,
+    width: shape === "rectangle" ? object.dimensions.width : 0,
+    height: shape === "rectangle" ? object.dimensions.height : 0,
+  };
+}
+
+function detectRectangularIntersection(first, second) {
+  const overlapX = (first.width + second.width) / 2 - Math.abs(first.x - second.x);
+  const overlapY = (first.height + second.height) / 2 - Math.abs(first.y - second.y);
+  if (overlapX <= 0 || overlapY <= 0) return null;
+
+  return {
+    penetration: Math.min(overlapX, overlapY),
+    normal: overlapX < overlapY
+      ? { x: first.x < second.x ? -1 : 1, y: 0 }
+      : { x: 0, y: first.y < second.y ? -1 : 1 },
+  };
+}
+
+function detectCircularIntersection(first, second) {
+  const deltaX = first.x - second.x;
+  const deltaY = first.y - second.y;
+  const distance = Math.hypot(deltaX, deltaY);
+  const penetration = first.radius + second.radius - distance;
+  if (penetration <= 0) return null;
+
+  return {
+    penetration,
+    normal: distance > 0
+      ? { x: deltaX / distance, y: deltaY / distance }
+      : { x: 1, y: 0 },
+  };
+}
+
+function detectCircleRectangleIntersection(circle, rectangle) {
+  const halfWidth = rectangle.width / 2;
+  const halfHeight = rectangle.height / 2;
+  const closestX = clampValue(circle.x, rectangle.x - halfWidth, rectangle.x + halfWidth);
+  const closestY = clampValue(circle.y, rectangle.y - halfHeight, rectangle.y + halfHeight);
+  const deltaX = circle.x - closestX;
+  const deltaY = circle.y - closestY;
+  const distance = Math.hypot(deltaX, deltaY);
+
+  if (distance > 0) {
+    const penetration = circle.radius - distance;
+    if (penetration <= 0) return null;
+    return {
+      penetration,
+      normal: { x: deltaX / distance, y: deltaY / distance },
+    };
+  }
+
+  const escapeOptions = [
+    { distance: circle.x - (rectangle.x - halfWidth), normal: { x: -1, y: 0 } },
+    { distance: rectangle.x + halfWidth - circle.x, normal: { x: 1, y: 0 } },
+    { distance: circle.y - (rectangle.y - halfHeight), normal: { x: 0, y: -1 } },
+    { distance: rectangle.y + halfHeight - circle.y, normal: { x: 0, y: 1 } },
+  ];
+  const escape = escapeOptions.reduce((nearest, option) =>
+    option.distance < nearest.distance ? option : nearest
+  );
+  return {
+    penetration: circle.radius + escape.distance,
+    normal: escape.normal,
+  };
+}
+
+function detectObjectCollision(first, second) {
+  let intersection;
+  if (first.shape === "circle" && second.shape === "circle") {
+    intersection = detectCircularIntersection(first, second);
+  } else if (first.shape === "circle" && second.shape === "rectangle") {
+    intersection = detectCircleRectangleIntersection(first, second);
+  } else if (first.shape === "rectangle" && second.shape === "circle") {
+    intersection = detectCircleRectangleIntersection(second, first);
+    if (intersection) {
+      intersection.normal = { x: -intersection.normal.x, y: -intersection.normal.y };
+    }
+  } else {
+    intersection = detectRectangularIntersection(first, second);
+  }
+
+  if (!intersection) return null;
+  return {
+    firstObjectId: first.id,
+    secondObjectId: second.id,
+    objectIds: [first.id, second.id],
+    kind: second.collisionKind,
+    penetration: intersection.penetration,
+    normal: intersection.normal,
+  };
+}
+
+function detectSegmentObstacleCollision(segment, object, obstacles) {
+  for (const point of segment.points) {
+    const movingBoundary = createCollisionBoundary(object, point);
+    for (const obstacle of obstacles) {
+      if (!obstacle.active || !obstacle.solid) continue;
+      const collision = detectObjectCollision(
+        movingBoundary,
+        createCollisionBoundary(obstacle)
+      );
+      if (collision) {
+        return {
+          ...collision,
+          kind: "obstacle",
+          otherObjectId: obstacle.id,
+          segmentId: segment.id,
+        };
+      }
+    }
+  }
+  return null;
+}
+
+function detectPlayableBoundaryCollision(object, position, bounds) {
+  const boundary = createCollisionBoundary(object, position);
+  const extentX = boundary.shape === "circle" ? boundary.radius : boundary.width / 2;
+  const extentY = boundary.shape === "circle" ? boundary.radius : boundary.height / 2;
+  const sides = [];
+  if (position.x - extentX < bounds.left) sides.push("left");
+  if (position.x + extentX > bounds.right) sides.push("right");
+  if (position.y - extentY < bounds.top) sides.push("top");
+  if (position.y + extentY > bounds.bottom) sides.push("bottom");
+  if (sides.length === 0) return null;
+
+  return {
+    firstObjectId: object.id,
+    secondObjectId: "playable-boundary",
+    objectIds: [object.id, "playable-boundary"],
+    kind: "boundary",
+    sides,
+    penetration: Math.max(
+      bounds.left - (position.x - extentX),
+      position.x + extentX - bounds.right,
+      bounds.top - (position.y - extentY),
+      position.y + extentY - bounds.bottom,
+      0
+    ),
+    normal: { x: 0, y: 0 },
+  };
+}
+
+function detectPathwayBoundaryCollision(object, position, segments) {
+  const nearest = findNearestPathSegment(position, segments);
+  if (!nearest.point) return null;
+  const boundary = createCollisionBoundary(object, position);
+  const supportRadius = boundary.shape === "circle"
+    ? boundary.radius
+    : Math.hypot(boundary.width / 2, boundary.height / 2);
+  const clearance = PATHWAY_HALF_WIDTH - supportRadius;
+  const penetration = nearest.distance - clearance;
+  if (penetration <= 0) return null;
+
+  return {
+    firstObjectId: object.id,
+    secondObjectId: "pathway-boundary",
+    objectIds: [object.id, "pathway-boundary"],
+    kind: "pathway",
+    penetration,
+    normal: {
+      x: nearest.distance > 0 ? (nearest.point.x - position.x) / nearest.distance : 0,
+      y: nearest.distance > 0 ? (nearest.point.y - position.y) / nearest.distance : 0,
+    },
+  };
+}
+
+function getCollisionPartners(state, movingObject) {
+  const objects = [state.plumbBob, ...state.loads]
+    .filter((object) => object.id !== movingObject.id && object.visible !== false);
+  const obstacles = state.environmental.obstacles
+    .filter((obstacle) => obstacle.active && obstacle.solid);
+  return [...objects, ...obstacles];
+}
+
+function resolveCollisionMovement(state, object, from, desired, pathSegments = null) {
+  const bounds = state.environment.playableBounds;
+  const boundary = createCollisionBoundary(object);
+  const minimumX = bounds.left + (boundary.shape === "circle" ? boundary.radius : boundary.width / 2);
+  const maximumX = bounds.right - (boundary.shape === "circle" ? boundary.radius : boundary.width / 2);
+  const minimumY = bounds.top + (boundary.shape === "circle" ? boundary.radius : boundary.height / 2);
+  const maximumY = bounds.bottom - (boundary.shape === "circle" ? boundary.radius : boundary.height / 2);
+  const clampToWorld = (position) => ({
+    x: clampValue(position.x, minimumX, maximumX),
+    y: clampValue(position.y, minimumY, maximumY),
+  });
+  const resolved = clampToWorld(from);
+  const target = clampToWorld(desired);
+  const collisions = [];
+  const boundaryHit = detectPlayableBoundaryCollision(object, desired, bounds);
+  if (boundaryHit) collisions.push(boundaryHit);
+  const partners = getCollisionPartners(state, object);
+
+  const getBlockingCollisions = (position) => {
+    const movingBoundary = createCollisionBoundary(object, position);
+    const hits = [];
+    for (const partner of partners) {
+      const partnerBoundary = createCollisionBoundary(partner);
+      const hit = detectObjectCollision(movingBoundary, partnerBoundary);
+      if (hit) hits.push({ ...hit, otherObjectId: partner.id });
+    }
+    if (object.requiresPath && pathSegments) {
+      const pathHit = detectPathwayBoundaryCollision(object, position, pathSegments);
+      if (pathHit) hits.push(pathHit);
+    }
+    return hits;
+  };
+
+  const moveAxis = (axis, destination) => {
+    const delta = destination - resolved[axis];
+    const steps = Math.max(1, Math.ceil(Math.abs(delta) / COLLISION_STEP_SIZE));
+    const start = resolved[axis];
+    for (let step = 1; step <= steps; step += 1) {
+      const candidate = {
+        ...resolved,
+        [axis]: start + delta * (step / steps),
+      };
+      const hits = getBlockingCollisions(candidate);
+      const blocking = hits.filter((hit) => {
+        if (hit.kind === "boundary") {
+          collisions.push(hit);
+          return true;
+        }
+        const currentHit = getBlockingCollisions(resolved)
+          .find((current) => current.secondObjectId === hit.secondObjectId);
+        if (currentHit) {
+          const movementAlongNormal = (candidate[axis] - resolved[axis])
+            * (currentHit.normal?.[axis] ?? 0);
+          const movingAway = movementAlongNormal > 0.01;
+          const movingTangentially = Math.abs(movementAlongNormal) <= 0.01;
+          const penetrationNotWorsening = hit.penetration <= currentHit.penetration + 0.05;
+          if (movingAway || (movingTangentially && penetrationNotWorsening)) return false;
+        }
+        collisions.push(hit);
+        return true;
+      });
+      if (blocking.length > 0) break;
+      resolved.x = candidate.x;
+      resolved.y = candidate.y;
+    }
+  };
+
+  moveAxis("x", target.x);
+  moveAxis("y", target.y);
+  const uniqueCollisions = new Map(
+    collisions.map((collision) => [
+      `${collision.kind}:${collision.objectIds.slice().sort().join(":")}`,
+      collision,
+    ])
+  );
+  return {
+    position: resolved,
+    collisions: [...uniqueCollisions.values()],
   };
 }
 
@@ -503,23 +798,28 @@ function getPlumbBobGravityTarget(state) {
 
 function updatePlumbBobGravityBehaviour(state, animationsEnabled) {
   const bob = state.plumbBob;
-  const target = getPlumbBobGravityTarget(state);
-  const distance = Math.hypot(target.x - bob.position.x, target.y - bob.position.y);
-  bob.targetPosition.x = target.x;
-  bob.targetPosition.y = target.y;
+  const desired = getPlumbBobGravityTarget(state);
+  const movement = resolveCollisionMovement(state, bob, bob.position, desired);
+  const distance = Math.hypot(
+    movement.position.x - bob.position.x,
+    movement.position.y - bob.position.y
+  );
+  bob.targetPosition.x = movement.position.x;
+  bob.targetPosition.y = movement.position.y;
   bob.velocity.x = 0;
   bob.velocity.y = 0;
 
   if (!animationsEnabled) {
     bob.previousPosition.x = bob.position.x;
     bob.previousPosition.y = bob.position.y;
-    bob.position.x = target.x;
-    bob.position.y = target.y;
+    bob.position.x = movement.position.x;
+    bob.position.y = movement.position.y;
     bob.isSettling = false;
-    return;
+    return movement;
   }
 
   bob.isSettling = distance > BOB_MOVEMENT.snapDistance;
+  return movement;
 }
 
 function createLoadObjects() {
@@ -527,6 +827,7 @@ function createLoadObjects() {
     const position = { ...definition.position };
     return {
       id: definition.id,
+      collisionKind: "load",
       label: definition.label,
       type: definition.type,
       weight: definition.weight,
@@ -541,6 +842,7 @@ function createLoadObjects() {
       isSelected: false,
       visible: true,
       active: false,
+      requiresPath: false,
       status: "available",
       movementStatus: "staged",
       routeDistance: 0,
@@ -669,6 +971,35 @@ function getRoutePositionAtDistance(route, distance) {
   if (!segment) return { ...firstSegment.start };
   const segmentDistance = distance - segment.routeStartDistance;
   return getPointOnPathSegment(segment, segmentDistance / segment.length);
+}
+
+function getCaravanLoadPosition(route, load) {
+  const distance = load.routeDistance;
+  if (distance >= 0) return getRoutePositionAtDistance(route, distance);
+
+  const start = route.startPoint;
+  const stagingX = start.x - LOAD_CARAVAN_SPACING;
+  if (load.caravanOrder <= 1) {
+    return {
+      x: clampValue(start.x + distance, stagingX, start.x),
+      y: start.y,
+    };
+  }
+  if (distance <= -LOAD_CARAVAN_SPACING) {
+    return { x: stagingX, y: start.y + LOAD_STAGING_LANE_OFFSET };
+  }
+  if (distance < -LOAD_CARAVAN_SPACING + LOAD_STAGING_TRANSITION_DISTANCE) {
+    const progress = clampValue(
+      (distance + LOAD_CARAVAN_SPACING) / LOAD_STAGING_TRANSITION_DISTANCE,
+      0,
+      1
+    );
+    return {
+      x: start.x + distance,
+      y: start.y + LOAD_STAGING_LANE_OFFSET * (1 - progress),
+    };
+  }
+  return { x: start.x + distance, y: start.y };
 }
 
 function getAvailableRouteSegments(route) {
@@ -816,7 +1147,7 @@ function calculateInclinometerReading(segment, plumbBob, gravityVector) {
 }
 
 function findNearestPathSegment(point, segments) {
-  let nearest = { index: -1, distance: Infinity };
+  let nearest = { index: -1, distance: Infinity, point: null };
 
   segments.forEach((segment, index) => {
     for (let pointIndex = 0; pointIndex < segment.points.length - 1; pointIndex += 1) {
@@ -835,7 +1166,13 @@ function findNearestPathSegment(point, segments) {
       const closestX = start.x + projection * deltaX;
       const closestY = start.y + projection * deltaY;
       const distance = Math.hypot(point.x - closestX, point.y - closestY);
-      if (distance < nearest.distance) nearest = { index, distance };
+      if (distance < nearest.distance) {
+        nearest = {
+          index,
+          distance,
+          point: { x: closestX, y: closestY },
+        };
+      }
     }
   });
 
@@ -987,6 +1324,9 @@ function createPlumbBob(environment) {
   };
 
   return {
+    id: "plumb-bob",
+    collisionKind: "plumb-bob",
+    collisionShape: "circle",
     position,
     previousPosition: { ...position },
     targetPosition: { ...position },
@@ -1003,6 +1343,7 @@ function createPlumbBob(environment) {
     cordAnchor: { x: environment.width * 0.5, y: environment.height * 0.5 },
     dragOffset: { x: 0, y: 0 },
     releasedAt: null,
+    requiresPath: false,
   };
 }
 
@@ -1031,6 +1372,7 @@ class GameState {
     this.playerPosition = this.route.playerPosition;
     this.loads = createLoadObjects();
     this.environmental = createEnvironmentalState();
+    this.collisionState = createCollisionState();
     this.selectedLoadId = null;
     this.objectPositions = {
       start: { x: 0.12, y: 0.74 },
@@ -1060,6 +1402,7 @@ class GameState {
     this.playerPosition = this.route.playerPosition;
     this.loads = createLoadObjects();
     this.environmental = createEnvironmentalState();
+    this.collisionState = createCollisionState();
     this.selectedLoadId = null;
     this.plumbBob = createPlumbBob(this.environment);
     this.plumbBob.active = true;
@@ -1092,7 +1435,8 @@ class FolioRenderer {
     route = null,
     loads = [],
     gravityAngle = 0,
-    environmental = null
+    environmental = null,
+    collisionState = null
   ) {
     const ctx = this.context;
     ctx.clearRect(0, 0, width, height);
@@ -1115,14 +1459,14 @@ class FolioRenderer {
     this.drawRouteLandmarks(ctx, route);
     this.drawEnvironmentalDecorations(ctx);
     this.drawInkMarkings(ctx, environmental?.inkMarkings ?? []);
-    this.drawEnvironmentalObstacles(ctx, environmental?.obstacles ?? []);
+    this.drawEnvironmentalObstacles(ctx, environmental?.obstacles ?? [], collisionState);
     this.drawInclinometer(ctx, time, inclinometer);
     this.drawGameplayInterface(ctx);
-    this.drawRoutePlayer(ctx, route);
-    this.drawLoads(ctx, loads, time, gravityAngle);
+    this.drawRoutePlayer(ctx, route, collisionState);
+    this.drawLoads(ctx, loads, time, gravityAngle, collisionState);
     if (plumbBob && plumbBob.visible) {
       this.drawRope(ctx, plumbBob, gravityAngle);
-      this.drawPlumbBob(ctx, plumbBob, time, gravityAngle);
+      this.drawPlumbBob(ctx, plumbBob, time, gravityAngle, collisionState);
     }
     ctx.restore();
   }
@@ -1332,7 +1676,7 @@ class FolioRenderer {
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     for (const segment of route.segments) {
-      if (isRouteSegmentBlocked({ obstacles }, segment.id)) {
+      if (isRouteSegmentBlocked({ obstacles }, segment.id, segment)) {
         this.traceRouteSegment(ctx, segment);
         ctx.strokeStyle = "rgba(112, 47, 57, 0.72)";
         ctx.lineWidth = 5;
@@ -1477,7 +1821,31 @@ class FolioRenderer {
     }
   }
 
-  drawEnvironmentalObstacles(ctx, obstacles) {
+  drawCollisionOutline(ctx, object, collisionState) {
+    const expiresAt = collisionState?.highlightedUntil.get(object.id) ?? 0;
+    const remaining = expiresAt - performance.now();
+    if (remaining <= 0) return;
+
+    ctx.save();
+    ctx.strokeStyle = `rgba(193, 165, 111, ${0.42 + Math.sin(performance.now() / 55) * 0.1})`;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([3, 3]);
+    if ((object.collisionShape ?? (object.radius ? "circle" : "rectangle")) === "circle") {
+      ctx.beginPath();
+      ctx.arc(0, 0, object.radius + 5, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      ctx.strokeRect(
+        -object.dimensions.width / 2 - 4,
+        -object.dimensions.height / 2 - 4,
+        object.dimensions.width + 8,
+        object.dimensions.height + 8
+      );
+    }
+    ctx.restore();
+  }
+
+  drawEnvironmentalObstacles(ctx, obstacles, collisionState = null) {
     for (const obstacle of obstacles) {
       if (!obstacle.active) continue;
 
@@ -1598,6 +1966,7 @@ class FolioRenderer {
         }
       }
 
+      this.drawCollisionOutline(ctx, obstacle, collisionState);
       ctx.restore();
     }
   }
@@ -1710,7 +2079,7 @@ class FolioRenderer {
     ctx.restore();
   }
 
-  drawRoutePlayer(ctx, route) {
+  drawRoutePlayer(ctx, route, collisionState = null) {
     if (!route) return;
     const { x, y } = route.playerPosition;
     ctx.save();
@@ -1733,10 +2102,11 @@ class FolioRenderer {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    this.drawCollisionOutline(ctx, ROUTE_PLAYER_COLLISION_BODY, collisionState);
     ctx.restore();
   }
 
-  drawLoads(ctx, loads, time, gravityAngle) {
+  drawLoads(ctx, loads, time, gravityAngle, collisionState = null) {
     if (!Array.isArray(loads)) return;
     for (const load of loads) {
       if (!load.visible) continue;
@@ -1862,6 +2232,7 @@ class FolioRenderer {
         ctx.textAlign = "center";
         ctx.fillText("DELIVERED", 0, height * 0.82);
       }
+      this.drawCollisionOutline(ctx, load, collisionState);
       ctx.restore();
     }
   }
@@ -2326,7 +2697,7 @@ class FolioRenderer {
     ctx.restore();
   }
 
-  drawPlumbBob(ctx, plumbBob, time, gravityAngle) {
+  drawPlumbBob(ctx, plumbBob, time, gravityAngle, collisionState = null) {
     const { x, y } = plumbBob.position;
     const radius = plumbBob.radius;
     const releaseAge = plumbBob.releasedAt === null ? Infinity : time - plumbBob.releasedAt;
@@ -2409,6 +2780,7 @@ class FolioRenderer {
     ctx.beginPath();
     ctx.arc(0, -radius * 1.08, 3.1, 0, Math.PI * 2);
     ctx.stroke();
+    this.drawCollisionOutline(ctx, plumbBob, collisionState);
     ctx.restore();
   }
 
@@ -2469,6 +2841,8 @@ class Game {
     this.activeLoadId = null;
     this.activeInteractionStartPosition = null;
     this.keyboardInteractionStartPosition = null;
+    this.collisionFeedbackTimer = null;
+    this.collisionRenderTimer = null;
     this.gravityRotation = {
       fromAngle: 0,
       toAngle: 0,
@@ -2644,7 +3018,8 @@ class Game {
       this.gravityRotation.fromAngle = this.gravityRotation.toAngle;
     }
 
-    updatePlumbBobGravityBehaviour(this.state, this.preferences.animations);
+    const bobMovement = updatePlumbBobGravityBehaviour(this.state, this.preferences.animations);
+    this.updateCollisionFeedback(this.state.plumbBob, bobMovement.collisions);
     this.updateGravityHUD();
     this.updateInclinometerReading();
     this.requestRender();
@@ -2755,6 +3130,87 @@ class Game {
     if (message && message.textContent !== feedback.message) {
       message.textContent = feedback.message;
     }
+  }
+
+  updateCollisionFeedback(object, collisions, now = performance.now(), transient = false) {
+    const state = this.state.collisionState;
+    const previous = state.activeByObject.get(object.id);
+    const previousFeedbackUntil = state.feedbackUntil;
+    if (collisions.length > 0) {
+      const signature = collisions
+        .flatMap((collision) => collision.objectIds)
+        .sort()
+        .join("|");
+      if (!transient) {
+        state.activeByObject.set(object.id, {
+          signature,
+          position: { ...object.position },
+        });
+      }
+      state.highlightedUntil.set(object.id, now + 650);
+      for (const collision of collisions) {
+        if (collision.otherObjectId) {
+          state.highlightedUntil.set(collision.otherObjectId, now + 650);
+        }
+      }
+
+      if (!previous || previous.signature !== signature) {
+        const hasBoundary = collisions.some((collision) =>
+          collision.kind === "boundary" || collision.kind === "pathway"
+        );
+        state.feedback = hasBoundary
+          ? "Pathway Blocked!"
+          : object.collisionKind === "load"
+            ? "Load Movement Restricted."
+            : "Obstacle Contact Detected.";
+        state.feedbackUntil = now + 1200;
+      }
+    } else if (
+      !transient
+      && previous
+      && Math.hypot(
+        object.position.x - previous.position.x,
+        object.position.y - previous.position.y
+      ) > COLLISION_STEP_SIZE
+      && state.activeByObject.delete(object.id)
+      && state.activeByObject.size === 0
+    ) {
+      state.feedback = "Safe Movement Restored.";
+      state.feedbackUntil = now + 850;
+    }
+
+    if (state.feedbackUntil !== previousFeedbackUntil) {
+      if (this.collisionFeedbackTimer !== null) {
+        window.clearTimeout(this.collisionFeedbackTimer);
+      }
+      const scheduledUntil = state.feedbackUntil;
+      this.collisionFeedbackTimer = window.setTimeout(() => {
+        this.collisionFeedbackTimer = null;
+        if (this.state.collisionState.feedbackUntil !== scheduledUntil) return;
+        this.updateCollisionHUD(performance.now());
+      }, Math.max(0, scheduledUntil - now));
+    }
+    if (!this.preferences.animations) {
+      if (this.collisionRenderTimer !== null) {
+        window.clearTimeout(this.collisionRenderTimer);
+      }
+      this.collisionRenderTimer = window.setTimeout(() => {
+        this.collisionRenderTimer = null;
+        this.requestRender();
+      }, 660);
+    }
+    this.updateCollisionHUD(now);
+  }
+
+  updateCollisionHUD(now = performance.now()) {
+    const state = this.state.collisionState;
+    const feedbackElement = this.app.querySelector("#collision-feedback");
+    const panel = this.app.querySelector("#environment-hud");
+    if (!feedbackElement || !panel) return;
+    const visible = Boolean(state.feedback) && now < state.feedbackUntil;
+    feedbackElement.hidden = !visible;
+    feedbackElement.textContent = visible ? state.feedback : "";
+    panel.classList.toggle("has-collision", visible);
   }
 
   canvasPointToScene(clientX, clientY) {
@@ -2925,6 +3381,17 @@ class Game {
       && !this.state.gamePaused;
   }
 
+  showRouteCollisionFeedback(segment) {
+    const collision = detectSegmentObstacleCollision(
+      segment,
+      ROUTE_PLAYER_COLLISION_BODY,
+      this.state.environmental.obstacles
+    );
+    if (collision) {
+      this.updateCollisionFeedback(ROUTE_PLAYER_COLLISION_BODY, [collision], performance.now(), true);
+    }
+  }
+
   selectRouteSegment(segmentId) {
     const route = this.state.route;
     if (!this.canUseRouteControls()) return false;
@@ -2946,8 +3413,9 @@ class Game {
       this.requestRender();
       return false;
     }
-    if (isRouteSegmentBlocked(this.state.environmental, segment.id)) {
+    if (isRouteSegmentBlocked(this.state.environmental, segment.id, segment)) {
       route.message = "Route section blocked. Choose another connected passage.";
+      this.showRouteCollisionFeedback(segment);
       this.updateEnvironmentalHUD();
       this.updateRouteHUD();
       this.requestRender();
@@ -2991,11 +3459,15 @@ class Game {
   }
 
   updateLoadPosition(load, position, immediate = false) {
-    const bounds = this.state.environment.playableBounds;
-    const halfWidth = load.dimensions.width / 2;
-    const halfHeight = load.dimensions.height / 2;
-    load.targetPosition.x = clampValue(position.x, bounds.left + halfWidth, bounds.right - halfWidth);
-    load.targetPosition.y = clampValue(position.y, bounds.top + halfHeight, bounds.bottom - halfHeight);
+    const movement = resolveCollisionMovement(
+      this.state,
+      load,
+      load.position,
+      position,
+      this.state.route.segments
+    );
+    load.targetPosition.x = movement.position.x;
+    load.targetPosition.y = movement.position.y;
     load.active = true;
 
     if (immediate || !this.preferences.animations) {
@@ -3011,6 +3483,7 @@ class Game {
       load.isSettling = true;
       load.movementStatus = "settling";
     }
+    this.updateCollisionFeedback(load, movement.collisions);
     this.updateBalanceState();
   }
 
@@ -3027,21 +3500,25 @@ class Game {
     }
 
     if (load.status === "available") {
-      const aboardCount = this.state.loads.filter((candidate) => candidate.status === "aboard").length;
+      const aboardLoads = this.state.loads
+        .filter((candidate) => candidate.status === "aboard")
+        .sort((first, second) => first.caravanOrder - second.caravanOrder);
+      aboardLoads.forEach((candidate, index) => {
+        candidate.caravanOrder = index + 1;
+      });
+      const aboardCount = aboardLoads.length;
       if (aboardCount >= MAX_CARAVAN_LOADS) {
         this.updateLoadHUD(`The caravan holds ${MAX_CARAVAN_LOADS} loads. Deliver its cargo first.`);
         return;
       }
 
-      const previousOrders = this.state.loads
-        .filter((candidate) => candidate.status === "aboard")
-        .map((candidate) => candidate.caravanOrder);
-      load.caravanOrder = Math.max(0, ...previousOrders) + 1;
+      load.caravanOrder = aboardCount + 1;
       load.status = "aboard";
       load.active = true;
+      load.requiresPath = true;
       load.movementStatus = "loaded";
       load.routeDistance = this.state.route.traveledDistance - load.caravanOrder * LOAD_CARAVAN_SPACING;
-      const position = getRoutePositionAtDistance(this.state.route, load.routeDistance);
+      const position = getCaravanLoadPosition(this.state.route, load);
       load.position.x = position.x;
       load.position.y = position.y;
       load.targetPosition.x = position.x;
@@ -3053,8 +3530,16 @@ class Game {
     } else {
       load.status = "available";
       load.active = load.isSelected;
+      load.requiresPath = false;
       load.movementStatus = "staged";
       load.caravanOrder = 0;
+      const remainingLoads = this.state.loads
+        .filter((candidate) => candidate.status === "aboard")
+        .sort((first, second) => first.caravanOrder - second.caravanOrder);
+      remainingLoads.forEach((candidate, index) => {
+        candidate.caravanOrder = index + 1;
+      });
+      this.updateCarriedLoadPositions();
       this.updateLoadHUD(`${load.label} returned to staging.`);
     }
     this.updateBalanceState();
@@ -3070,7 +3555,7 @@ class Game {
 
     for (const load of aboardLoads) {
       load.routeDistance = route.traveledDistance - load.caravanOrder * LOAD_CARAVAN_SPACING;
-      const position = getRoutePositionAtDistance(route, load.routeDistance);
+      const position = getCaravanLoadPosition(route, load);
       load.previousPosition.x = load.position.x;
       load.previousPosition.y = load.position.y;
       load.position.x = position.x;
@@ -3080,19 +3565,39 @@ class Game {
       load.velocity.x = 0;
       load.velocity.y = 0;
       load.isSettling = false;
+      load.requiresPath = load.routeDistance >= 0;
       load.movementStatus = route.isMoving ? "transporting" : "loaded";
-      if (
-        route.completed
-        && load.routeDistance >= route.totalLength - LOAD_DESTINATION_ZONE_DISTANCE
-      ) {
+      if (load.requiresPath) {
+        const pathBoundary = detectPathwayBoundaryCollision(load, position, route.segments);
+        if (pathBoundary) {
+          const nearest = findNearestPathSegment(position, route.segments);
+          if (nearest.point) {
+            load.position.x = nearest.point.x;
+            load.position.y = nearest.point.y;
+            load.targetPosition.x = nearest.point.x;
+            load.targetPosition.y = nearest.point.y;
+          }
+          this.updateCollisionFeedback(load, [pathBoundary]);
+        }
+      }
+      if (route.completed) {
         load.status = "delivered";
         load.active = false;
+        load.requiresPath = false;
         load.isSelected = false;
         load.movementStatus = "delivered";
-        load.position.x = route.destinationPoint.x;
-        load.position.y = route.destinationPoint.y;
-        load.targetPosition.x = route.destinationPoint.x;
-        load.targetPosition.y = route.destinationPoint.y;
+        load.routeDistance = route.totalLength;
+        const deliveryOffset =
+          (load.caravanOrder - (aboardLoads.length + 1) / 2) * LOAD_DELIVERY_SPACING;
+        const deliveryX = clampValue(
+          route.destinationPoint.x + deliveryOffset,
+          this.state.environment.playableBounds.left + load.dimensions.width / 2,
+          this.state.environment.playableBounds.right - load.dimensions.width / 2
+        );
+        load.position.x = deliveryX;
+        load.position.y = route.destinationPoint.y + 13;
+        load.targetPosition.x = deliveryX;
+        load.targetPosition.y = load.position.y;
         if (this.state.selectedLoadId === load.id) this.state.selectedLoadId = null;
         deliveredLoads.push(load);
       }
@@ -3127,21 +3632,32 @@ class Game {
         load.velocity.y *= speedScale;
       }
 
-      const bounds = this.state.environment.playableBounds;
-      const halfWidth = load.dimensions.width / 2;
-      const halfHeight = load.dimensions.height / 2;
       load.previousPosition.x = load.position.x;
       load.previousPosition.y = load.position.y;
-      load.position.x = clampValue(
-        load.position.x + load.velocity.x * delta,
-        bounds.left + halfWidth,
-        bounds.right - halfWidth
+      const desired = {
+        x: load.position.x + load.velocity.x * delta,
+        y: load.position.y + load.velocity.y * delta,
+      };
+      const movement = resolveCollisionMovement(
+        this.state,
+        load,
+        load.position,
+        desired,
+        this.state.route.segments
       );
-      load.position.y = clampValue(
-        load.position.y + load.velocity.y * delta,
-        bounds.top + halfHeight,
-        bounds.bottom - halfHeight
-      );
+      const blockedX = Math.abs(movement.position.x - desired.x) > 0.05;
+      const blockedY = Math.abs(movement.position.y - desired.y) > 0.05;
+      load.position.x = movement.position.x;
+      load.position.y = movement.position.y;
+      if (blockedX) {
+        load.velocity.x = 0;
+        load.targetPosition.x = movement.position.x;
+      }
+      if (blockedY) {
+        load.velocity.y = 0;
+        load.targetPosition.y = movement.position.y;
+      }
+      this.updateCollisionFeedback(load, movement.collisions);
 
       const remainingDistance = Math.hypot(
         load.targetPosition.x - load.position.x,
@@ -3292,10 +3808,37 @@ class Game {
       this.updateRouteHUD();
       return;
     }
-    if (isRouteSegmentBlocked(this.state.environmental, segment.id)) {
+    if (isRouteSegmentBlocked(this.state.environmental, segment.id, segment)) {
       route.message = "Route section blocked. Choose another connected passage.";
+      this.showRouteCollisionFeedback(segment);
       this.updateEnvironmentalHUD();
       this.updateRouteHUD();
+      this.requestRender();
+      return;
+    }
+
+    const blockedLoad = this.state.loads
+      .filter((load) => load.status === "aboard")
+      .map((load) => ({
+        load,
+        collision: detectSegmentObstacleCollision(
+          segment,
+          load,
+          this.state.environmental.obstacles
+        ),
+      }))
+      .find((entry) => entry.collision);
+    if (blockedLoad) {
+      this.updateCollisionFeedback(
+        blockedLoad.load,
+        [blockedLoad.collision],
+        performance.now(),
+        true
+      );
+      route.message = `${blockedLoad.load.label} cannot pass this obstacle. Unload the cargo before proceeding.`;
+      this.updateLoadHUD("Load movement restricted by a solid obstacle.");
+      this.updateRouteHUD();
+      this.requestRender();
       return;
     }
 
@@ -3361,7 +3904,7 @@ class Game {
       } else {
         const nextSegments = getAvailableRouteSegments(route);
         const safeSegments = nextSegments.filter(
-          (candidate) => !isRouteSegmentBlocked(this.state.environmental, candidate.id)
+          (candidate) => !isRouteSegmentBlocked(this.state.environmental, candidate.id, candidate)
         );
         route.selectedSegmentId = safeSegments[0]?.id ?? null;
         route.message = route.selectedSegmentId
@@ -3446,7 +3989,7 @@ class Game {
 
     const connected = getAvailableRouteSegments(route);
     const available = connected.filter(
-      (segment) => !isRouteSegmentBlocked(this.state.environmental, segment.id)
+      (segment) => !isRouteSegmentBlocked(this.state.environmental, segment.id, segment)
     );
     const optionSignature = `${route.selectedSegmentId || ""}|${available.map((segment) => segment.id).join(",")}`;
     if (optionSignature !== this.routeOptionSignature) {
@@ -3456,7 +3999,9 @@ class Game {
         note.className = "route-no-options";
         note.textContent = route.completed
           ? "The destination seal is reached."
-          : connected.some((segment) => isRouteSegmentBlocked(this.state.environmental, segment.id))
+          : connected.some((segment) =>
+            isRouteSegmentBlocked(this.state.environmental, segment.id, segment)
+          )
             ? "Route section blocked. No safe connected passage is available."
             : "No connected passage is available.";
         optionsElement.append(note);
@@ -3516,7 +4061,7 @@ class Game {
       || route.isMoving
       || route.completed
       || !route.selectedSegmentId
-      || isRouteSegmentBlocked(this.state.environmental, route.selectedSegmentId);
+      || isRouteSegmentBlocked(this.state.environmental, route.selectedSegmentId, selectedSegment);
     restartButton.disabled = !this.canUseRouteControls();
     completeElement.hidden = !route.completed;
   }
@@ -3620,6 +4165,9 @@ class Game {
       activeLoad.velocity.x = 0;
       activeLoad.velocity.y = 0;
       activeLoad.movementStatus = "resting";
+      this.updateCollisionFeedback(activeLoad, []);
+    } else {
+      this.updateCollisionFeedback(plumbBob, []);
     }
     this.keyboardInteractionStartPosition = null;
     this.updateInclinometerReading();
@@ -3638,10 +4186,14 @@ class Game {
 
   updatePlumbBobPosition(position, immediate = false) {
     const plumbBob = this.state.plumbBob;
-    const bounds = this.state.environment.playableBounds;
-    const radius = plumbBob.radius;
-    plumbBob.targetPosition.x = clampValue(position.x, bounds.left + radius, bounds.right - radius);
-    plumbBob.targetPosition.y = clampValue(position.y, bounds.top + radius * 1.3, bounds.bottom - radius * 1.4);
+    const movement = resolveCollisionMovement(
+      this.state,
+      plumbBob,
+      plumbBob.position,
+      position
+    );
+    plumbBob.targetPosition.x = movement.position.x;
+    plumbBob.targetPosition.y = movement.position.y;
 
     if (immediate || !this.preferences.animations) {
       plumbBob.previousPosition.x = plumbBob.position.x;
@@ -3654,6 +4206,7 @@ class Game {
     } else {
       plumbBob.isSettling = true;
     }
+    this.updateCollisionFeedback(plumbBob, movement.collisions);
     this.updateInclinometerReading();
   }
 
@@ -3680,20 +4233,31 @@ class Game {
       plumbBob.velocity.y *= speedScale;
     }
 
-    const bounds = this.state.environment.playableBounds;
-    const radius = plumbBob.radius;
     plumbBob.previousPosition.x = plumbBob.position.x;
     plumbBob.previousPosition.y = plumbBob.position.y;
-    plumbBob.position.x = clampValue(
-      plumbBob.position.x + plumbBob.velocity.x * delta,
-      bounds.left + radius,
-      bounds.right - radius
+    const desired = {
+      x: plumbBob.position.x + plumbBob.velocity.x * delta,
+      y: plumbBob.position.y + plumbBob.velocity.y * delta,
+    };
+    const movement = resolveCollisionMovement(
+      this.state,
+      plumbBob,
+      plumbBob.position,
+      desired
     );
-    plumbBob.position.y = clampValue(
-      plumbBob.position.y + plumbBob.velocity.y * delta,
-      bounds.top + radius * 1.3,
-      bounds.bottom - radius * 1.4
-    );
+    const blockedX = Math.abs(movement.position.x - desired.x) > 0.05;
+    const blockedY = Math.abs(movement.position.y - desired.y) > 0.05;
+    plumbBob.position.x = movement.position.x;
+    plumbBob.position.y = movement.position.y;
+    if (blockedX) {
+      plumbBob.velocity.x = 0;
+      plumbBob.targetPosition.x = movement.position.x;
+    }
+    if (blockedY) {
+      plumbBob.velocity.y = 0;
+      plumbBob.targetPosition.y = movement.position.y;
+    }
+    this.updateCollisionFeedback(plumbBob, movement.collisions);
 
     const remainingDistance = Math.hypot(
       plumbBob.targetPosition.x - plumbBob.position.x,
@@ -3967,7 +4531,8 @@ class Game {
       this.state.route,
       this.state.loads,
       this.getGravityVisualAngle(time),
-      this.state.environmental
+      this.state.environmental,
+      this.state.collisionState
     );
   }
 
@@ -4052,6 +4617,14 @@ class Game {
 
   startLevel(levelIndex) {
     if (!this.state.startLevel(levelIndex)) return;
+    if (this.collisionFeedbackTimer !== null) {
+      window.clearTimeout(this.collisionFeedbackTimer);
+      this.collisionFeedbackTimer = null;
+    }
+    if (this.collisionRenderTimer !== null) {
+      window.clearTimeout(this.collisionRenderTimer);
+      this.collisionRenderTimer = null;
+    }
     this.routeOptionSignature = "";
     this.gravityRotation.fromAngle = 0;
     this.gravityRotation.toAngle = 0;
@@ -4072,6 +4645,7 @@ class Game {
     this.updatePlumbBobHUD();
     this.updateGravityHUD();
     this.updateEnvironmentalHUD();
+    this.updateCollisionHUD();
     this.loadCardSignature = "";
     this.updateLoadHUD("Select a load from the cards or the trail to inspect it.");
     this.updateRouteHUD();
@@ -4101,7 +4675,8 @@ class Game {
         this.getGravityVisualAngle(
           this.preferences.animations ? this.lastRenderTime : 0
         ),
-        this.state.environmental
+        this.state.environmental,
+        this.state.collisionState
       );
     }
   }
@@ -4136,7 +4711,8 @@ class Game {
       this.state.route,
       this.state.loads,
       this.getGravityVisualAngle(this.preferences.animations ? time : 0),
-      this.state.environmental
+      this.state.environmental,
+      this.state.collisionState
     );
     this.scheduleFrame();
   }
