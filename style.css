@@ -728,17 +728,100 @@ h1 {
   max-width: 930px;
   margin: auto;
   padding: 30px 0 20px;
+  display: grid;
+  grid-template-areas:
+    "heading heading"
+    "intro intro"
+    "plumb plumb"
+    "route gravity"
+    "route environment"
+    "balance balance"
+    "loads loads"
+    "canvas canvas";
+  grid-template-columns: minmax(0, 1.35fr) minmax(270px, 1fr);
+  column-gap: 16px;
+  row-gap: 0;
+  align-items: start;
 }
 
 .gameplay-heading {
+  grid-area: heading;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
 }
 
+.gameplay-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.game-status-pill {
+  padding: 5px 8px;
+  border: 1px solid rgb(82 98 71 / 42%);
+  color: #526247;
+  background: rgb(82 98 71 / 7%);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease;
+}
+
+.game-status-pill[data-status="paused"] {
+  border-color: rgb(168 132 72 / 55%);
+  color: #795b27;
+  background: rgb(168 132 72 / 9%);
+}
+
+.game-status-pill[data-status="level-completed"] {
+  border-color: rgb(112 47 57 / 45%);
+  color: var(--burgundy);
+  background: rgb(112 47 57 / 7%);
+}
+
 .gameplay-title-block {
   min-width: 0;
+}
+
+.gameplay-intro {
+  grid-area: intro;
+}
+
+.plumb-bob-hud {
+  grid-area: plumb;
+}
+
+.gravity-hud {
+  grid-area: gravity;
+}
+
+.environment-hud {
+  grid-area: environment;
+}
+
+.balance-hud {
+  grid-area: balance;
+}
+
+.route-hud {
+  grid-area: route;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.route-controls {
+  grid-column: 1 / -1;
+}
+
+.load-hud {
+  grid-area: loads;
+}
+
+.game-frame {
+  grid-area: canvas;
 }
 
 .game-title-brand {
@@ -1171,7 +1254,7 @@ h1 {
   margin: -5px 0 16px;
   padding: 9px 12px;
   display: grid;
-  grid-template-columns: minmax(160px, 0.9fr) minmax(180px, 1fr) minmax(250px, 1.45fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   gap: 9px 16px;
   border: 1px solid rgb(128 94 52 / 36%);
@@ -1279,10 +1362,12 @@ h1 {
 .route-progress-ends {
   color: var(--ink-soft);
   font-size: 9px;
+  gap: 4px;
 }
 
 #route-progress-copy {
   color: var(--burgundy);
+  text-align: center;
 }
 
 .route-controls {
@@ -1456,6 +1541,7 @@ h1 {
 
 .load-hud-summary {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 15px;
 }
@@ -1894,18 +1980,41 @@ h1 {
 }
 
 .folio-message {
+  min-height: 24px;
   margin: 0;
   color: var(--ink-soft);
-  font-size: 16px;
+  font-size: 14px;
+  line-height: 1.35;
 }
 
-.game-state-label {
+.folio-message:not([hidden]) {
+  animation: feedback-arrive 180ms ease-out both;
+}
+
+.folio-message[hidden] {
+  display: none;
+}
+
+@keyframes feedback-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.folio-note {
+  flex: 0 0 auto;
   color: var(--burgundy);
-  font-size: 13px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
   white-space: nowrap;
 }
 
-.game-state-label span {
+.folio-note span {
   color: var(--gold);
 }
 
@@ -1935,6 +2044,21 @@ button:focus-visible {
 }
 
 @media (max-width: 760px) {
+  .gameplay-screen {
+    grid-template-areas:
+      "heading"
+      "intro"
+      "plumb"
+      "route"
+      "gravity"
+      "environment"
+      "balance"
+      "loads"
+      "canvas";
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
+  }
+
   .landing-screen {
     grid-template-columns: minmax(0, 1fr) minmax(245px, 310px);
     gap: 25px;
@@ -2289,6 +2413,10 @@ button:focus-visible {
     align-items: flex-start;
     flex-direction: column;
     padding: 12px 5px 3px;
+  }
+
+  .folio-note {
+    align-self: flex-end;
   }
 
   .page-footer {

@@ -200,9 +200,12 @@
               </div>
               <h1 id="gameplay-title">The First Balance</h1>
             </div>
-            <button class="pause-button" type="button" data-action="pause" aria-label="Pause game">
-              <span class="pause-icon" aria-hidden="true">Ⅱ</span> Pause
-            </button>
+            <div class="gameplay-actions">
+              <span class="game-status-pill" id="game-status" data-status="playing" role="status">PLAYING</span>
+              <button class="pause-button" type="button" data-action="pause" aria-label="Pause game">
+                <span class="pause-icon" aria-hidden="true">Ⅱ</span> Pause
+              </button>
+            </div>
           </div>
           <p class="gameplay-intro" id="gameplay-message" aria-live="polite">Choose the highlighted connected passage and travel to the next junction. Move the plumb-bob to monitor balance and inclination.</p>
           <div class="plumb-bob-hud" role="group" aria-label="Plumb-bob and inclinometer controls">
@@ -333,8 +336,10 @@
                 <span id="load-feedback" aria-live="polite" aria-atomic="true">Select a load from the cards or the trail to inspect it.</span>
               </div>
               <div class="load-hud-summary">
-                <span>Available<strong id="load-available-count">4</strong></span>
-                <span>Transported<strong id="load-transported-count">0</strong></span>
+                <span>Total loads<strong id="load-total-count">4</strong></span>
+                <span>Delivered<strong id="load-delivered-count">0</strong></span>
+                <span>Remaining<strong id="load-remaining-count">4</strong></span>
+                <span>On caravan<strong id="load-aboard-count">0</strong></span>
                 <span>Caravan weight<strong id="load-transported-weight">0.00</strong></span>
               </div>
             </div>
@@ -374,8 +379,8 @@
             </div>
             <div class="frame-rule" aria-hidden="true"></div>
             <div class="folio-footer">
-              <p class="folio-message">A new challenge will be inscribed in a later chapter.</p>
-              <span class="game-state-label"><span aria-hidden="true">✦</span> Folio prepared</span>
+              <p class="folio-message" id="game-feedback" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+              <span class="folio-note"><span aria-hidden="true">✦</span> The ink remembers</span>
             </div>
           </div>
         </section>

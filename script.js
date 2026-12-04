@@ -2843,6 +2843,9 @@ class Game {
     this.keyboardInteractionStartPosition = null;
     this.collisionFeedbackTimer = null;
     this.collisionRenderTimer = null;
+    this.gameFeedbackTimer = null;
+    this.gameFeedbackSequence = 0;
+    this.gameFeedbackPriority = 0;
     this.gravityRotation = {
       fromAngle: 0,
       toAngle: 0,
@@ -2925,6 +2928,64 @@ class Game {
     this.app.classList.toggle("animations-disabled", !this.preferences.animations);
   }
 
+  updateGameStatus() {
+    const statusElement = this.app.querySelector("#game-status");
+    if (!statusElement) return;
+
+    const status = this.state.gamePaused
+      ? "Paused"
+      : this.state.scene === "gameplay" && this.state.route.completed
+        ? "Level Completed"
+        : this.state.scene === "gameplay" && this.state.gameRunning
+          ? "Playing"
+          : "Folio Prepared";
+    if (statusElement.textContent !== status) statusElement.textContent = status;
+    const statusKey = status.toLowerCase().replaceAll(" ", "-");
+    if (statusElement.dataset.status !== statusKey) statusElement.dataset.status = statusKey;
+  }
+
+  showGameFeedback(message, duration = 2400, priority = 0) {
+    if (
+      !message
+      || this.state.scene !== "gameplay"
+      || !this.state.gameRunning
+    ) return;
+
+    const feedbackElement = this.app.querySelector("#game-feedback");
+    if (!feedbackElement) return;
+    if (!feedbackElement.hidden && feedbackElement.textContent === message) return;
+    if (!feedbackElement.hidden && priority < this.gameFeedbackPriority) return;
+
+    if (this.gameFeedbackTimer !== null) {
+      window.clearTimeout(this.gameFeedbackTimer);
+    }
+    const sequence = ++this.gameFeedbackSequence;
+    this.gameFeedbackPriority = priority;
+    feedbackElement.textContent = message;
+    feedbackElement.hidden = false;
+    this.gameFeedbackTimer = window.setTimeout(() => {
+      if (sequence !== this.gameFeedbackSequence) return;
+      feedbackElement.hidden = true;
+      feedbackElement.textContent = "";
+      this.gameFeedbackTimer = null;
+      this.gameFeedbackPriority = 0;
+    }, duration);
+  }
+
+  clearGameFeedback() {
+    if (this.gameFeedbackTimer !== null) {
+      window.clearTimeout(this.gameFeedbackTimer);
+      this.gameFeedbackTimer = null;
+    }
+    this.gameFeedbackSequence += 1;
+    this.gameFeedbackPriority = 0;
+    const feedbackElement = this.app.querySelector("#game-feedback");
+    if (feedbackElement) {
+      feedbackElement.hidden = true;
+      feedbackElement.textContent = "";
+    }
+  }
+
   handleClick(event) {
     if (!(event.target instanceof Element)) return;
     const control = event.target.closest("[data-action], [data-screen], [data-setting], [data-level], [data-route-segment], [data-load-id], [data-load-action]");
@@ -2990,8 +3051,9 @@ class Game {
       && plumbBob.visible;
   }
 
-  registerPlayerAction() {
+  registerPlayerAction(feedback = null) {
     this.state.actionCount += 1;
+    if (feedback) this.showGameFeedback(feedback);
     if (checkGravityActionThreshold(this.state)) {
       this.rotateGravityClockwise();
       return;
@@ -3023,6 +3085,7 @@ class Game {
     this.updateGravityHUD();
     this.updateInclinometerReading();
     this.requestRender();
+    this.showGameFeedback("Gravity Shifted!", 3000, 2);
   }
 
   getGravityVisualAngle(time) {
@@ -3114,9 +3177,17 @@ class Game {
     }
 
     const feedback = getEnvironmentalFeedback(this.state);
+    const previousStatus = environmental.status;
+    const previousMessage = environmental.message;
     environmental.status = feedback.status;
     environmental.headline = feedback.headline;
     environmental.message = feedback.message;
+    if (
+      feedback.status !== "safe"
+      && (feedback.status !== previousStatus || feedback.message !== previousMessage)
+    ) {
+      this.showGameFeedback(feedback.message);
+    }
 
     const panel = this.app.querySelector("#environment-hud");
     const headline = this.app.querySelector("#environment-status");
@@ -3164,6 +3235,7 @@ class Game {
             ? "Load Movement Restricted."
             : "Obstacle Contact Detected.";
         state.feedbackUntil = now + 1200;
+        this.showGameFeedback(state.feedback);
       }
     } else if (
       !transient
@@ -3177,6 +3249,7 @@ class Game {
     ) {
       state.feedback = "Safe Movement Restored.";
       state.feedbackUntil = now + 850;
+      this.showGameFeedback(state.feedback);
     }
 
     if (state.feedbackUntil !== previousFeedbackUntil) {
@@ -3454,6 +3527,7 @@ class Game {
     if (load.status === "available") load.active = true;
     this.updateBalanceState();
     this.updateLoadHUD(`${load.label} selected.`);
+    this.showGameFeedback(`${load.label} selected.`);
     this.requestRender();
     return true;
   }
@@ -3543,7 +3617,9 @@ class Game {
       this.updateLoadHUD(`${load.label} returned to staging.`);
     }
     this.updateBalanceState();
-    this.registerPlayerAction();
+    this.registerPlayerAction(
+      load.status === "aboard" ? "Load added to the caravan." : "Load returned to staging."
+    );
   }
 
   updateCarriedLoadPositions() {
@@ -3607,6 +3683,13 @@ class Game {
       .map((load) => `${load.label} successfully transported.`)
       .join(" ");
     this.updateLoadHUD(deliveryMessage || null);
+    if (deliveredLoads.length > 0) {
+      this.showGameFeedback(
+        deliveredLoads.length === 1
+          ? "Load successfully delivered."
+          : `${deliveredLoads.length} loads successfully delivered.`
+      );
+    }
   }
 
   advanceLoadMovement(deltaTime) {
@@ -3681,13 +3764,25 @@ class Game {
   updateLoadHUD(feedback = null) {
     const loads = this.state.loads;
     const list = this.app.querySelector("#load-list");
-    const availableCount = this.app.querySelector("#load-available-count");
-    const transportedCount = this.app.querySelector("#load-transported-count");
+    const totalCount = this.app.querySelector("#load-total-count");
+    const deliveredCount = this.app.querySelector("#load-delivered-count");
+    const remainingCount = this.app.querySelector("#load-remaining-count");
+    const aboardCount = this.app.querySelector("#load-aboard-count");
     const transportedWeight = this.app.querySelector("#load-transported-weight");
     const selectedName = this.app.querySelector("#load-selected-name");
     const feedbackElement = this.app.querySelector("#load-feedback");
     const actionButton = this.app.querySelector("#load-action");
-    if (!list || !availableCount || !transportedCount || !transportedWeight || !selectedName || !feedbackElement || !actionButton) return;
+    if (
+      !list
+      || !totalCount
+      || !deliveredCount
+      || !remainingCount
+      || !aboardCount
+      || !transportedWeight
+      || !selectedName
+      || !feedbackElement
+      || !actionButton
+    ) return;
 
     const signature = loads.map((load) => load.id).join("|");
     if (signature !== this.loadCardSignature) {
@@ -3732,8 +3827,10 @@ class Game {
     const aboardWeight = aboard.reduce((total, load) => total + load.weight, 0);
     const selected = loads.find((load) => load.id === this.state.selectedLoadId);
     const values = [
-      [availableCount, String(available.length)],
-      [transportedCount, String(aboard.length + delivered.length)],
+      [totalCount, String(loads.length)],
+      [deliveredCount, String(delivered.length)],
+      [remainingCount, String(available.length + aboard.length)],
+      [aboardCount, String(aboard.length)],
       [transportedWeight, aboardWeight.toFixed(2)],
       [selectedName, selected ? selected.label : "None"],
     ];
@@ -3869,6 +3966,7 @@ class Game {
   advanceRouteMovement(deltaTime) {
     const route = this.state.route;
     if (!route.isMoving || deltaTime <= 0) return;
+    let passageCompleted = false;
 
     const segment = route.segments.find((candidate) => candidate.id === route.activeSegmentId);
     if (!segment) {
@@ -3886,6 +3984,7 @@ class Game {
     updateRouteProgress(route);
 
     if (route.segmentProgress >= 1) {
+      passageCompleted = true;
       route.nodePosition = { ...segment.end };
       route.currentSegmentId = segment.id;
       if (!route.completedSegmentIds.includes(segment.id)) {
@@ -3918,11 +4017,24 @@ class Game {
       this.registerPlayerAction();
     }
 
+    if (passageCompleted && !route.completed) {
+      this.showGameFeedback("Route progress updated.");
+    }
     updateRouteProgress(route);
     this.updateCarriedLoadPositions();
     this.updateBalanceState();
     this.updateEnvironmentalHUD();
     this.updateRouteHUD();
+    if (passageCompleted && route.completed) {
+      const deliveredCount = this.state.loads.filter((load) => load.status === "delivered").length;
+      this.showGameFeedback(
+        deliveredCount > 0
+          ? `Level Completed · ${deliveredCount} ${deliveredCount === 1 ? "load" : "loads"} delivered.`
+          : "Level Completed · destination reached.",
+        2400,
+        3
+      );
+    }
   }
 
   restartRoute() {
@@ -4043,13 +4155,14 @@ class Game {
     progressFill.style.width = progressLabel;
     progressMarker.style.left = progressLabel;
     progressTrack.setAttribute("aria-valuenow", String(percent));
-    progressTrack.setAttribute("aria-valuetext", `${percent}% of the mountain route`);
-    progressCopy.textContent = `${route.completedSegmentIds.length} of ${route.segments.length} passages`;
-    if (route.isMoving) {
-      progressCopy.textContent = `${route.completedSegmentIds.length + 1} of ${route.segments.length} passages`;
-    } else if (route.completed) {
-      progressCopy.textContent = `${route.segments.length} of ${route.segments.length} passages`;
-    }
+    const completedPassages = route.completedSegmentIds.length;
+    const remainingPassages = Math.max(0, route.segments.length - completedPassages);
+    progressTrack.setAttribute(
+      "aria-valuetext",
+      `${completedPassages} of ${route.segments.length} passages complete; ${remainingPassages} remaining`
+    );
+    progressCopy.textContent =
+      `${completedPassages} complete · ${remainingPassages} remaining`;
 
     const selectedSegment = route.segments.find((segment) => segment.id === route.selectedSegmentId);
     travelButton.textContent = route.isMoving
@@ -4064,6 +4177,7 @@ class Game {
       || isRouteSegmentBlocked(this.state.environmental, route.selectedSegmentId, selectedSegment);
     restartButton.disabled = !this.canUseRouteControls();
     completeElement.hidden = !route.completed;
+    this.updateGameStatus();
   }
 
   handlePointerUp(event) {
@@ -4097,7 +4211,7 @@ class Game {
         && finalPosition
         && Math.hypot(finalPosition.x - startPosition.x, finalPosition.y - startPosition.y) > 1
       ) {
-        this.registerPlayerAction();
+        this.registerPlayerAction("Load repositioned.");
       }
       this.requestRender();
       return;
@@ -4122,7 +4236,7 @@ class Game {
       startPosition
       && Math.hypot(finalPosition.x - startPosition.x, finalPosition.y - startPosition.y) > 1
     ) {
-      this.registerPlayerAction();
+      this.registerPlayerAction("Plumb-bob repositioned.");
     }
     this.requestRender();
   }
@@ -4295,7 +4409,7 @@ class Game {
           startPosition
           && Math.hypot(finalPosition.x - startPosition.x, finalPosition.y - startPosition.y) > 1
         ) {
-          this.registerPlayerAction();
+          this.registerPlayerAction("Plumb-bob repositioned.");
         }
       } else {
         plumbBob.isMoving = true;
@@ -4394,6 +4508,8 @@ class Game {
 
   updateBalanceState() {
     const physics = this.state.balancePhysics;
+    const previousStability = physics.stability;
+    const wasCalculated = physics.hasCalculated;
     const reading = applyGravityToPhysics(
       physics,
       this.state.gravityVector,
@@ -4401,6 +4517,18 @@ class Game {
       this.state.inclinometer.angle
     );
     Object.assign(physics, reading);
+    if (
+      wasCalculated
+      && previousStability !== physics.stability
+      && this.state.scene === "gameplay"
+      && this.state.gameRunning
+    ) {
+      this.showGameFeedback(
+        physics.stability === "STABLE"
+          ? "Balance restored."
+          : `Balance ${physics.stability.toLowerCase()}.`
+      );
+    }
     this.updateBalanceHUD();
   }
 
@@ -4496,7 +4624,7 @@ class Game {
       plumbBob.position.x - startPosition.x,
       plumbBob.position.y - startPosition.y
     ) > 1) {
-      this.registerPlayerAction();
+      this.registerPlayerAction("Plumb-bob repositioned.");
     }
     this.requestRender();
   }
@@ -4562,8 +4690,10 @@ class Game {
 
     this.state.scene = screen;
     this.state.mode = screen === "levels" ? "level_select" : screen === "gameplay" ? "playing" : "menu";
+    if (screen !== "gameplay") this.clearGameFeedback();
     this.updateRouteHUD();
     this.updateLoadHUD();
+    this.updateGameStatus();
     nextPanel.classList.add("screen-enter");
 
     if (focusHeading) {
@@ -4584,6 +4714,7 @@ class Game {
     if (this.state.scene !== "gameplay" || !this.state.gameRunning) return;
     this.state.gamePaused = paused;
     this.state.mode = paused ? "paused" : "playing";
+    this.updateGameStatus();
     if (paused) this.cancelPlumbBobInteraction();
     this.state.plumbBob.active = !paused;
     this.updatePauseOverlay();
@@ -4625,6 +4756,7 @@ class Game {
       window.clearTimeout(this.collisionRenderTimer);
       this.collisionRenderTimer = null;
     }
+    this.clearGameFeedback();
     this.routeOptionSignature = "";
     this.gravityRotation.fromAngle = 0;
     this.gravityRotation.toAngle = 0;
