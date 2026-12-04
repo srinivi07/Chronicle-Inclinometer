@@ -137,7 +137,7 @@
             <article class="instruction-item"><span class="instruction-mark" aria-hidden="true">⌁</span><div><h2>Follow the switchbacks</h2><p>Navigate steep, winding paths one careful step at a time.</p></div></article>
             <article class="instruction-item"><span class="instruction-mark" aria-hidden="true">◈</span><div><h2>Mind the weight</h2><p>Keep your loads upright; a tipping load can bring your journey to a halt.</p></div></article>
             <article class="instruction-item"><span class="instruction-mark" aria-hidden="true">↻</span><div><h2>Expect a change in gravity</h2><p>After every fifth player action, gravity turns 90° clockwise.</p></div></article>
-            <article class="instruction-item"><span class="instruction-mark" aria-hidden="true">❧</span><div><h2>Watch the marginalia</h2><p>Fading ink in the margins is a warning. Do not linger too long.</p></div></article>
+            <article class="instruction-item"><span class="instruction-mark" aria-hidden="true">❧</span><div><h2>Watch the marginalia</h2><p>Fading ink and manuscript obstacles mark affected passages. Watch the pathway HUD for warnings.</p></div></article>
           </div>
           <button class="back-button" type="button" data-action="back"><span aria-hidden="true">←</span> Back to main menu</button>
         </section>
@@ -246,6 +246,13 @@
             </div>
             <span class="gravity-feedback" id="gravity-feedback" aria-live="polite" aria-atomic="true">A clockwise shift follows every five actions.</span>
           </div>
+          <div class="environment-hud" id="environment-hud" data-status="safe" role="group" aria-label="Pathway conditions">
+            <span class="environment-mark" aria-hidden="true">❧</span>
+            <span class="environment-readout">
+              <span class="environment-label" id="environment-status">SAFE PATHWAY</span>
+              <span class="environment-message" id="environment-message" aria-live="polite" aria-atomic="true">Safe Passage Available.</span>
+            </span>
+          </div>
           <div class="balance-hud" data-stability="stable" role="group" aria-label="Weight distribution and balance">
             <div class="balance-state">
               <span class="balance-label">Balance</span>
@@ -344,7 +351,7 @@
                 role="application"
                 tabindex="0"
                 aria-keyshortcuts="Space Enter ArrowLeft ArrowRight ArrowUp ArrowDown"
-                aria-label="Interactive parchment folio. Select connected trail passages, drag staged cargo to reposition it, or move the plumb-bob to adjust its reference. Use the route controls to travel with selected cargo."
+                aria-label="Interactive parchment folio. Select connected trail passages, mind ink and obstacle warnings, drag staged cargo to reposition it, or move the plumb-bob to adjust its reference. Use the route controls to travel with selected cargo."
               >
                 Your browser does not support the HTML canvas. Please use a modern browser.
               </canvas>

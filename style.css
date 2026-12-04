@@ -939,6 +939,62 @@ h1 {
   font-size: 11px;
 }
 
+.environment-hud {
+  --environment-tone: #526247;
+  min-height: 40px;
+  margin: -5px 0 16px;
+  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid rgb(168 132 72 / 44%);
+  border-left: 3px solid var(--environment-tone);
+  background: rgb(255 250 235 / 52%);
+  transition: background-color 220ms ease, border-color 220ms ease;
+}
+
+.environment-hud[data-status="ink"],
+.environment-hud[data-status="obstacle"] {
+  --environment-tone: #8a5c32;
+  background: rgb(168 132 72 / 9%);
+}
+
+.environment-hud[data-status="blocked"] {
+  --environment-tone: #702f39;
+  background: rgb(112 47 57 / 8%);
+}
+
+.environment-mark {
+  flex: 0 0 auto;
+  color: #a88448;
+  font-family: "IM Fell English", Georgia, serif;
+  font-size: 23px;
+  line-height: 1;
+}
+
+.environment-readout {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+.environment-label {
+  color: var(--environment-tone);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+.environment-message {
+  min-width: 0;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
 .balance-hud {
   --balance-tone: #526247;
   min-height: 60px;
@@ -2048,6 +2104,19 @@ button:focus-visible {
     margin-bottom: 13px;
     padding-right: 9px;
     padding-left: 9px;
+  }
+
+  .environment-hud {
+    margin: -5px 0 13px;
+    padding: 6px 9px;
+  }
+
+  .environment-readout {
+    gap: 2px 7px;
+  }
+
+  .environment-message {
+    font-size: 11px;
   }
 
   .gravity-action-readout {

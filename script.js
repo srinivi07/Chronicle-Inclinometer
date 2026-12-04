@@ -145,8 +145,311 @@ const LOAD_DEFINITIONS = Object.freeze([
   },
 ]);
 
+const INK_MARKING_DEFINITIONS = Object.freeze([
+  {
+    id: "marginal-note-memento",
+    type: "note",
+    position: { x: 103, y: 318 },
+    text: "memento",
+    rotation: -0.12,
+    opacity: 0.86,
+    fadeRate: 0.012,
+  },
+  {
+    id: "flourish-middle-shelf",
+    type: "flourish",
+    position: { x: 398, y: 278 },
+    rotation: 0.18,
+    opacity: 0.94,
+    fadeRate: 0.026,
+  },
+  {
+    id: "rune-summit-seal",
+    type: "rune",
+    position: { x: 835, y: 215 },
+    rotation: -0.2,
+    opacity: 0.9,
+    fadeRate: 0.008,
+  },
+  {
+    id: "scribe-note-vigil",
+    type: "note",
+    position: { x: 558, y: 375 },
+    text: "VIGIL",
+    rotation: 0.08,
+    opacity: 0.82,
+    fadeRate: 0.034,
+  },
+]);
+
+const INK_ZONE_DEFINITIONS = Object.freeze([
+  {
+    id: "ink-zone-first-ledge",
+    position: { x: 244, y: 420 },
+    radius: 27,
+    segmentId: "first-ledge",
+    opacity: 0.82,
+    fadeRate: 0.018,
+  },
+  {
+    id: "ink-zone-middle-traverse",
+    position: { x: 430, y: 329 },
+    radius: 25,
+    segmentId: "middle-traverse",
+    opacity: 0.94,
+    fadeRate: 0.029,
+  },
+  {
+    id: "ink-zone-upper-descent",
+    position: { x: 642, y: 255 },
+    radius: 29,
+    segmentId: "upper-descent",
+    opacity: 0.9,
+    fadeRate: 0.012,
+  },
+]);
+
+const ENVIRONMENTAL_OBSTACLE_DEFINITIONS = Object.freeze([
+  {
+    id: "fallen-parchment-lower-ascent",
+    type: "fallen-parchment",
+    label: "Fallen parchment",
+    position: { x: 330, y: 389 },
+    dimensions: { width: 30, height: 20 },
+    segmentId: "lower-ascent",
+    warningRadius: 56,
+  },
+  {
+    id: "stone-block-middle-traverse",
+    type: "stone-block",
+    label: "Stone block",
+    position: { x: 438, y: 368 },
+    dimensions: { width: 22, height: 19 },
+    segmentId: "middle-traverse",
+    warningRadius: 58,
+  },
+  {
+    id: "broken-seal-upper-descent",
+    type: "broken-seal",
+    label: "Broken manuscript seal",
+    position: { x: 600, y: 225 },
+    dimensions: { width: 21, height: 21 },
+    segmentId: "upper-descent",
+    warningRadius: 58,
+  },
+  {
+    id: "ink-stain-crooked-rise",
+    type: "ink-stain",
+    label: "Ink-stained pathway",
+    position: { x: 525, y: 282 },
+    dimensions: { width: 31, height: 17 },
+    segmentId: "crooked-rise",
+    warningRadius: 60,
+  },
+  {
+    id: "wooden-barrier-summit-ascent",
+    type: "wooden-barrier",
+    label: "Ancient wooden barrier",
+    position: { x: 724, y: 219 },
+    dimensions: { width: 35, height: 10 },
+    segmentId: "summit-ascent",
+    warningRadius: 62,
+  },
+]);
+
+const INK_VISIBILITY_THRESHOLD = 0.04;
+const INK_WARNING_THRESHOLD = 0.12;
+
 function clampValue(value, minimum, maximum) {
   return Math.min(maximum, Math.max(minimum, value));
+}
+
+function createInkMarkings() {
+  return INK_MARKING_DEFINITIONS.map((definition) => ({
+    ...definition,
+    position: { ...definition.position },
+    visible: true,
+    active: true,
+  }));
+}
+
+function createInkZones() {
+  return INK_ZONE_DEFINITIONS.map((definition) => ({
+    ...definition,
+    position: { ...definition.position },
+    visible: true,
+    active: true,
+    interactionStatus: "idle",
+  }));
+}
+
+function createEnvironmentalObstacles() {
+  return ENVIRONMENTAL_OBSTACLE_DEFINITIONS.map((definition) => ({
+    ...definition,
+    position: { ...definition.position },
+    dimensions: { ...definition.dimensions },
+    active: true,
+    blocksRoute: false,
+    interactionStatus: "idle",
+  }));
+}
+
+function createEnvironmentalState() {
+  return {
+    inkMarkings: createInkMarkings(),
+    inkZones: createInkZones(),
+    obstacles: createEnvironmentalObstacles(),
+    status: "safe",
+    headline: "SAFE PATHWAY",
+    message: "Safe Passage Available.",
+    blockedSegmentSignature: "",
+  };
+}
+
+function updateInkOpacity(environmental, deltaTime) {
+  if (deltaTime <= 0) return;
+
+  for (const marking of environmental.inkMarkings) {
+    if (!marking.active || marking.fadeRate <= 0) continue;
+    marking.opacity = clampValue(marking.opacity - marking.fadeRate * deltaTime, 0, 1);
+    if (marking.opacity <= INK_VISIBILITY_THRESHOLD) {
+      marking.opacity = 0;
+      marking.visible = false;
+      marking.active = false;
+    }
+  }
+
+  for (const zone of environmental.inkZones) {
+    if (!zone.active || zone.fadeRate <= 0) continue;
+    zone.opacity = clampValue(zone.opacity - zone.fadeRate * deltaTime, 0, 1);
+    if (zone.opacity <= INK_VISIBILITY_THRESHOLD) {
+      zone.opacity = 0;
+      zone.visible = false;
+      zone.active = false;
+    }
+  }
+}
+
+function isRouteSegmentBlocked(environmental, segmentId) {
+  return environmental.obstacles.some((obstacle) =>
+    obstacle.active
+    && obstacle.blocksRoute
+    && obstacle.segmentId === segmentId
+  );
+}
+
+function getBlockedRouteSegmentIds(environmental) {
+  return new Set(
+    environmental.obstacles
+      .filter((obstacle) => obstacle.active && obstacle.blocksRoute)
+      .map((obstacle) => obstacle.segmentId)
+  );
+}
+
+function getTraversableRouteSegments(route, environmental) {
+  return getAvailableRouteSegments(route).filter(
+    (segment) => !isRouteSegmentBlocked(environmental, segment.id)
+  );
+}
+
+function isPositionNear(first, second, radius) {
+  return Math.hypot(first.x - second.x, first.y - second.y) <= radius;
+}
+
+function updateEnvironmentalInteractions(environmental, route, loads, plumbBob) {
+  const activeSegmentId = route.activeSegmentId || route.selectedSegmentId;
+  const objectPositions = [
+    route.playerPosition,
+    plumbBob.position,
+    ...loads.filter((load) => load.active && load.status !== "delivered").map((load) => load.position),
+  ];
+
+  for (const obstacle of environmental.obstacles) {
+    if (!obstacle.active) {
+      obstacle.interactionStatus = "inactive";
+      continue;
+    }
+    const approaching = obstacle.segmentId === activeSegmentId
+      || objectPositions.some((position) =>
+        isPositionNear(position, obstacle.position, obstacle.warningRadius)
+      );
+    obstacle.interactionStatus = obstacle.blocksRoute && approaching
+      ? "blocked"
+      : approaching ? "nearby" : "idle";
+  }
+
+  for (const zone of environmental.inkZones) {
+    if (!zone.active || zone.opacity < INK_WARNING_THRESHOLD) {
+      zone.interactionStatus = "faded";
+      continue;
+    }
+    const approaching = zone.segmentId === activeSegmentId
+      || objectPositions.some((position) => isPositionNear(position, zone.position, zone.radius + 22));
+    zone.interactionStatus = approaching ? "nearby" : "idle";
+  }
+}
+
+function getEnvironmentalFeedback(state) {
+  const { route, environmental } = state;
+  const currentSegmentId = route.activeSegmentId || route.selectedSegmentId;
+  const nearbyObstacle = environmental.obstacles.find((obstacle) =>
+    obstacle.active
+    && obstacle.interactionStatus === "nearby"
+  );
+  const nearbyInk = environmental.inkZones.find((zone) =>
+    zone.active
+    && zone.opacity >= INK_WARNING_THRESHOLD
+    && zone.interactionStatus === "nearby"
+  );
+  const blocked = environmental.obstacles.find((obstacle) =>
+    obstacle.active
+    && obstacle.blocksRoute
+    && (obstacle.segmentId === currentSegmentId || obstacle.interactionStatus === "blocked")
+  );
+  const safeAvailable = getTraversableRouteSegments(route, environmental).length > 0;
+
+  if (blocked) {
+    const messages = ["Route Section Blocked."];
+    if (nearbyInk) messages.push("Fading Ink Ahead!");
+    if (safeAvailable) messages.push("Safe Passage Available.");
+    return {
+      status: "blocked",
+      headline: "ROUTE BLOCKED",
+      message: messages.join(" "),
+    };
+  }
+
+  if (nearbyObstacle && nearbyInk) {
+    const segment = route.segments.find((candidate) => candidate.id === nearbyInk.segmentId);
+    return {
+      status: "obstacle",
+      headline: "INK & OBSTACLE AHEAD",
+      message: `Fading Ink Ahead! · Obstacle on Pathway · ${nearbyObstacle.label} · ${segment?.label ?? "Manuscript path"}.`,
+    };
+  }
+
+  if (nearbyObstacle) {
+    return {
+      status: "obstacle",
+      headline: "OBSTACLE AHEAD",
+      message: `Obstacle on Pathway · ${nearbyObstacle.label}.`,
+    };
+  }
+
+  if (nearbyInk) {
+    const segment = route.segments.find((candidate) => candidate.id === nearbyInk.segmentId);
+    return {
+      status: "ink",
+      headline: "INK ZONE AHEAD",
+      message: `Fading Ink Ahead! · ${segment?.label ?? "Manuscript path"}.`,
+    };
+  }
+
+  return {
+    status: "safe",
+    headline: "SAFE PATHWAY",
+    message: route.completed ? "Destination reached." : "Safe Passage Available.",
+  };
 }
 
 function initializeGravityDirection() {
@@ -727,6 +1030,7 @@ class GameState {
     this.route = createRouteState(this.environment.pathSegments);
     this.playerPosition = this.route.playerPosition;
     this.loads = createLoadObjects();
+    this.environmental = createEnvironmentalState();
     this.selectedLoadId = null;
     this.objectPositions = {
       start: { x: 0.12, y: 0.74 },
@@ -755,6 +1059,7 @@ class GameState {
     this.route = createRouteState(this.environment.pathSegments);
     this.playerPosition = this.route.playerPosition;
     this.loads = createLoadObjects();
+    this.environmental = createEnvironmentalState();
     this.selectedLoadId = null;
     this.plumbBob = createPlumbBob(this.environment);
     this.plumbBob.active = true;
@@ -786,7 +1091,8 @@ class FolioRenderer {
     inclinometer = null,
     route = null,
     loads = [],
-    gravityAngle = 0
+    gravityAngle = 0,
+    environmental = null
   ) {
     const ctx = this.context;
     ctx.clearRect(0, 0, width, height);
@@ -801,12 +1107,15 @@ class FolioRenderer {
     ctx.scale(scale, scale);
     this.drawTerrain(ctx);
     this.drawSwitchbackPath(ctx);
-    this.drawRouteNavigation(ctx, route);
+    this.drawInkZones(ctx, environmental?.inkZones ?? []);
+    this.drawRouteNavigation(ctx, route, environmental?.obstacles ?? []);
     this.drawMeasuredPathSegment(ctx, inclinometer);
     this.drawStartingPlatform(ctx);
     this.drawDestinationPlatform(ctx);
     this.drawRouteLandmarks(ctx, route);
     this.drawEnvironmentalDecorations(ctx);
+    this.drawInkMarkings(ctx, environmental?.inkMarkings ?? []);
+    this.drawEnvironmentalObstacles(ctx, environmental?.obstacles ?? []);
     this.drawInclinometer(ctx, time, inclinometer);
     this.drawGameplayInterface(ctx);
     this.drawRoutePlayer(ctx, route);
@@ -1016,14 +1325,30 @@ class FolioRenderer {
     ctx.restore();
   }
 
-  drawRouteNavigation(ctx, route) {
+  drawRouteNavigation(ctx, route, obstacles = []) {
     if (!route) return;
 
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     for (const segment of route.segments) {
-      if (segment.completed) {
+      if (isRouteSegmentBlocked({ obstacles }, segment.id)) {
+        this.traceRouteSegment(ctx, segment);
+        ctx.strokeStyle = "rgba(112, 47, 57, 0.72)";
+        ctx.lineWidth = 5;
+        ctx.setLineDash([5, 7]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        const marker = getPointOnPathSegment(segment, 0.5);
+        ctx.strokeStyle = "#702f39";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(marker.x - 6, marker.y - 6);
+        ctx.lineTo(marker.x + 6, marker.y + 6);
+        ctx.moveTo(marker.x + 6, marker.y - 6);
+        ctx.lineTo(marker.x - 6, marker.y + 6);
+        ctx.stroke();
+      } else if (segment.completed) {
         this.traceRouteSegment(ctx, segment);
         ctx.strokeStyle = "rgba(112, 47, 57, 0.34)";
         ctx.lineWidth = 2;
@@ -1061,6 +1386,220 @@ class FolioRenderer {
     }
     ctx.setLineDash([]);
     ctx.restore();
+  }
+
+  drawInkZones(ctx, zones) {
+    for (const zone of zones) {
+      if (!zone.active || !zone.visible || zone.opacity <= INK_VISIBILITY_THRESHOLD) continue;
+
+      ctx.save();
+      ctx.translate(zone.position.x, zone.position.y);
+      ctx.globalAlpha = zone.opacity;
+      ctx.fillStyle = "#392821";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, zone.radius, zone.radius * 0.38, -0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = zone.opacity * 0.48;
+      ctx.fillStyle = "#702f39";
+      ctx.beginPath();
+      ctx.ellipse(-zone.radius * 0.31, -1, zone.radius * 0.34, zone.radius * 0.18, 0.2, 0, Math.PI * 2);
+      ctx.ellipse(zone.radius * 0.38, 1, zone.radius * 0.26, zone.radius * 0.13, -0.16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = zone.opacity * 0.6;
+      ctx.strokeStyle = "#9c7948";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2, 5]);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, zone.radius + 3, zone.radius * 0.48, -0.08, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  drawInkMarkings(ctx, markings) {
+    for (const marking of markings) {
+      if (!marking.visible || marking.opacity <= INK_VISIBILITY_THRESHOLD) continue;
+
+      ctx.save();
+      ctx.translate(marking.position.x, marking.position.y);
+      ctx.rotate(marking.rotation);
+      ctx.globalAlpha = marking.opacity;
+      ctx.strokeStyle = "#493126";
+      ctx.fillStyle = "#493126";
+      ctx.lineWidth = 1.35;
+
+      if (marking.type === "note") {
+        ctx.font = marking.text === "VIGIL"
+          ? 'italic 12px "IM Fell English", Georgia, serif'
+          : 'italic 15px "IM Fell English", Georgia, serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(marking.text, 0, 0);
+        ctx.strokeStyle = "rgba(112, 47, 57, 0.72)";
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(-25, 10);
+        ctx.quadraticCurveTo(0, 14, 25, 9);
+        ctx.stroke();
+      } else if (marking.type === "flourish") {
+        ctx.beginPath();
+        ctx.moveTo(-25, 3);
+        ctx.bezierCurveTo(-11, -18, 14, 17, 26, -5);
+        ctx.bezierCurveTo(13, -22, -9, -18, -4, -7);
+        ctx.bezierCurveTo(1, 3, 17, 2, 24, 13);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(-25, 3, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(26, -5, 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (marking.type === "rune") {
+        ctx.strokeStyle = "rgba(139, 103, 53, 0.88)";
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0.2, Math.PI * 1.8);
+        ctx.stroke();
+        ctx.fillStyle = "#702f39";
+        ctx.beginPath();
+        ctx.moveTo(0, -9);
+        ctx.lineTo(3, -2);
+        ctx.lineTo(10, 0);
+        ctx.lineTo(3, 3);
+        ctx.lineTo(0, 10);
+        ctx.lineTo(-3, 3);
+        ctx.lineTo(-10, 0);
+        ctx.lineTo(-3, -2);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+  }
+
+  drawEnvironmentalObstacles(ctx, obstacles) {
+    for (const obstacle of obstacles) {
+      if (!obstacle.active) continue;
+
+      const { x, y } = obstacle.position;
+      const halfWidth = obstacle.dimensions.width / 2;
+      const halfHeight = obstacle.dimensions.height / 2;
+      ctx.save();
+      ctx.translate(x, y);
+
+      if (obstacle.interactionStatus === "nearby" || obstacle.interactionStatus === "blocked") {
+        ctx.globalAlpha = 0.55;
+        ctx.strokeStyle = obstacle.blocksRoute ? "#702f39" : "#a88448";
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([2, 4]);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, halfWidth + 8, halfHeight + 8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+      }
+
+      if (obstacle.type === "fallen-parchment") {
+        ctx.rotate(-0.18);
+        ctx.fillStyle = "#e7d8b8";
+        ctx.strokeStyle = "#8b7557";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-halfWidth, -halfHeight + 2);
+        ctx.lineTo(halfWidth - 5, -halfHeight);
+        ctx.lineTo(halfWidth, halfHeight - 3);
+        ctx.lineTo(-halfWidth + 4, halfHeight);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(112, 47, 57, 0.64)";
+        ctx.beginPath();
+        ctx.moveTo(-halfWidth + 5, -2);
+        ctx.quadraticCurveTo(0, -5, halfWidth - 7, 1);
+        ctx.stroke();
+        ctx.fillStyle = "#f4e9d1";
+        ctx.beginPath();
+        ctx.moveTo(halfWidth - 7, -halfHeight + 1);
+        ctx.lineTo(halfWidth - 2, -halfHeight + 1);
+        ctx.lineTo(halfWidth - 2, -halfHeight + 6);
+        ctx.closePath();
+        ctx.fill();
+      } else if (obstacle.type === "stone-block") {
+        ctx.fillStyle = "#9e8a68";
+        ctx.strokeStyle = "#66503b";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-halfWidth, halfHeight - 2);
+        ctx.lineTo(-halfWidth + 3, -halfHeight + 2);
+        ctx.lineTo(-3, -halfHeight);
+        ctx.lineTo(halfWidth - 2, -halfHeight + 4);
+        ctx.lineTo(halfWidth, halfHeight - 3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(255, 245, 221, 0.62)";
+        ctx.beginPath();
+        ctx.moveTo(-halfWidth + 5, -halfHeight + 4);
+        ctx.lineTo(-2, -halfHeight + 3);
+        ctx.stroke();
+      } else if (obstacle.type === "broken-seal") {
+        ctx.fillStyle = "#702f39";
+        ctx.strokeStyle = "#4c2b28";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(0, 0, halfWidth, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#c8a667";
+        ctx.beginPath();
+        ctx.arc(0, 0, halfWidth * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#4c2b28";
+        ctx.beginPath();
+        ctx.moveTo(-2, -halfHeight + 2);
+        ctx.lineTo(2, -2);
+        ctx.lineTo(-4, 3);
+        ctx.lineTo(1, halfHeight - 2);
+        ctx.stroke();
+      } else if (obstacle.type === "ink-stain") {
+        ctx.fillStyle = "#30241e";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, halfWidth, halfHeight * 0.72, -0.12, 0, Math.PI * 2);
+        ctx.fill();
+        for (const [dotX, dotY, radius] of [
+          [-halfWidth - 3, -4, 2.4],
+          [halfWidth + 3, 1, 2],
+          [-halfWidth + 1, halfHeight, 1.8],
+        ]) {
+          ctx.beginPath();
+          ctx.arc(dotX, dotY, radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.strokeStyle = "rgba(168, 132, 72, 0.75)";
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(-halfWidth + 5, 0);
+        ctx.lineTo(halfWidth - 5, -1);
+        ctx.stroke();
+      } else if (obstacle.type === "wooden-barrier") {
+        ctx.rotate(-0.12);
+        ctx.fillStyle = "#76543a";
+        ctx.strokeStyle = "#493126";
+        ctx.lineWidth = 1.2;
+        ctx.fillRect(-halfWidth, -halfHeight, obstacle.dimensions.width, obstacle.dimensions.height);
+        ctx.strokeRect(-halfWidth, -halfHeight, obstacle.dimensions.width, obstacle.dimensions.height);
+        ctx.strokeStyle = "rgba(233, 211, 171, 0.72)";
+        ctx.lineWidth = 0.8;
+        for (const offset of [-halfWidth + 5, 0, halfWidth - 5]) {
+          ctx.beginPath();
+          ctx.moveTo(offset, -halfHeight + 2);
+          ctx.lineTo(offset - 1, halfHeight - 2);
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+    }
   }
 
   traceRouteSegment(ctx, segment) {
@@ -1955,6 +2494,7 @@ class Game {
     this.updatePreferenceControls();
     this.updateInclinometerReading();
     this.updateGravityHUD();
+    this.updateEnvironmentalHUD();
     this.updateRouteHUD();
     this.updateLoadHUD();
     this.showScreen("menu", false);
@@ -2181,6 +2721,42 @@ class Game {
         : "A clockwise shift follows every five actions.";
   }
 
+  updateEnvironmentalHUD() {
+    const environmental = this.state.environmental;
+    const route = this.state.route;
+    updateEnvironmentalInteractions(
+      environmental,
+      route,
+      this.state.loads,
+      this.state.plumbBob
+    );
+
+    const blockedSignature = [...getBlockedRouteSegmentIds(environmental)].sort().join("|");
+    if (blockedSignature !== environmental.blockedSegmentSignature) {
+      environmental.blockedSegmentSignature = blockedSignature;
+      this.routeOptionSignature = "";
+      if (this.state.scene === "gameplay") this.updateRouteHUD();
+    }
+
+    const feedback = getEnvironmentalFeedback(this.state);
+    environmental.status = feedback.status;
+    environmental.headline = feedback.headline;
+    environmental.message = feedback.message;
+
+    const panel = this.app.querySelector("#environment-hud");
+    const headline = this.app.querySelector("#environment-status");
+    const message = this.app.querySelector("#environment-message");
+    if (panel && panel.dataset.status !== feedback.status) {
+      panel.dataset.status = feedback.status;
+    }
+    if (headline && headline.textContent !== feedback.headline) {
+      headline.textContent = feedback.headline;
+    }
+    if (message && message.textContent !== feedback.message) {
+      message.textContent = feedback.message;
+    }
+  }
+
   canvasPointToScene(clientX, clientY) {
     const bounds = this.canvas.getBoundingClientRect();
     if (bounds.width === 0 || bounds.height === 0) return null;
@@ -2370,6 +2946,13 @@ class Game {
       this.requestRender();
       return false;
     }
+    if (isRouteSegmentBlocked(this.state.environmental, segment.id)) {
+      route.message = "Route section blocked. Choose another connected passage.";
+      this.updateEnvironmentalHUD();
+      this.updateRouteHUD();
+      this.requestRender();
+      return false;
+    }
 
     route.selectedSegmentId = segment.id;
     route.message = this.getRouteSelectionMessage(segment);
@@ -2377,6 +2960,7 @@ class Game {
     this.state.inclinometer.activeSegmentIndex = route.segments.indexOf(segment);
     this.state.inclinometer.activatedAt = performance.now();
     this.updateInclinometerReading();
+    this.updateEnvironmentalHUD();
     this.updateRouteHUD();
     this.requestRender();
     return true;
@@ -2708,6 +3292,12 @@ class Game {
       this.updateRouteHUD();
       return;
     }
+    if (isRouteSegmentBlocked(this.state.environmental, segment.id)) {
+      route.message = "Route section blocked. Choose another connected passage.";
+      this.updateEnvironmentalHUD();
+      this.updateRouteHUD();
+      return;
+    }
 
     route.isMoving = true;
     route.activeSegmentId = segment.id;
@@ -2719,6 +3309,7 @@ class Game {
     this.state.inclinometer.activeSegmentIndex = route.segments.indexOf(segment);
     this.state.inclinometer.activatedAt = performance.now();
     this.updateInclinometerReading();
+    this.updateEnvironmentalHUD();
     this.updateRouteHUD();
     if (this.state.loads.some((load) => load.status === "aboard")) {
       this.updateLoadHUD("Transportation started.");
@@ -2769,10 +3360,15 @@ class Game {
         route.message = "Destination reached. This mountain route is complete.";
       } else {
         const nextSegments = getAvailableRouteSegments(route);
-        route.selectedSegmentId = nextSegments[0]?.id ?? null;
+        const safeSegments = nextSegments.filter(
+          (candidate) => !isRouteSegmentBlocked(this.state.environmental, candidate.id)
+        );
+        route.selectedSegmentId = safeSegments[0]?.id ?? null;
         route.message = route.selectedSegmentId
-          ? this.getRouteSelectionMessage(nextSegments[0])
-          : "No connected passage continues from here.";
+          ? this.getRouteSelectionMessage(safeSegments[0])
+          : nextSegments.length > 0
+            ? "The next route section is blocked. Choose another connected passage."
+            : "No connected passage continues from here.";
       }
       refreshRouteSegmentStates(route);
       this.updateInclinometerReading();
@@ -2782,6 +3378,7 @@ class Game {
     updateRouteProgress(route);
     this.updateCarriedLoadPositions();
     this.updateBalanceState();
+    this.updateEnvironmentalHUD();
     this.updateRouteHUD();
   }
 
@@ -2795,6 +3392,7 @@ class Game {
     this.state.inclinometer.activatedAt = performance.now();
     this.updateInclinometerReading();
     this.routeOptionSignature = "";
+    this.updateEnvironmentalHUD();
     this.updateRouteHUD();
     this.updateBalanceState();
     this.requestRender();
@@ -2846,14 +3444,21 @@ class Game {
         : "Awaiting the next passage";
     statusElement.textContent = route.message;
 
-    const available = getAvailableRouteSegments(route);
+    const connected = getAvailableRouteSegments(route);
+    const available = connected.filter(
+      (segment) => !isRouteSegmentBlocked(this.state.environmental, segment.id)
+    );
     const optionSignature = `${route.selectedSegmentId || ""}|${available.map((segment) => segment.id).join(",")}`;
     if (optionSignature !== this.routeOptionSignature) {
       optionsElement.replaceChildren();
       if (available.length === 0) {
         const note = document.createElement("span");
         note.className = "route-no-options";
-        note.textContent = route.completed ? "The destination seal is reached." : "No connected passage is available.";
+        note.textContent = route.completed
+          ? "The destination seal is reached."
+          : connected.some((segment) => isRouteSegmentBlocked(this.state.environmental, segment.id))
+            ? "Route section blocked. No safe connected passage is available."
+            : "No connected passage is available.";
         optionsElement.append(note);
       } else {
         for (const segment of available) {
@@ -2910,7 +3515,8 @@ class Game {
     travelButton.disabled = !this.canUseRouteControls()
       || route.isMoving
       || route.completed
-      || !route.selectedSegmentId;
+      || !route.selectedSegmentId
+      || isRouteSegmentBlocked(this.state.environmental, route.selectedSegmentId);
     restartButton.disabled = !this.canUseRouteControls();
     completeElement.hidden = !route.completed;
   }
@@ -3349,6 +3955,7 @@ class Game {
       || this.state.gamePaused
     ) return;
 
+    this.updateEnvironmentalHUD();
     this.updateBalanceState();
     this.lastRenderTime = time;
     this.renderer.render(
@@ -3359,7 +3966,8 @@ class Game {
       this.state.inclinometer,
       this.state.route,
       this.state.loads,
-      this.getGravityVisualAngle(time)
+      this.getGravityVisualAngle(time),
+      this.state.environmental
     );
   }
 
@@ -3444,6 +4052,7 @@ class Game {
 
   startLevel(levelIndex) {
     if (!this.state.startLevel(levelIndex)) return;
+    this.routeOptionSignature = "";
     this.gravityRotation.fromAngle = 0;
     this.gravityRotation.toAngle = 0;
     this.gravityRotation.startedAt = 0;
@@ -3462,6 +4071,7 @@ class Game {
     this.updateInclinometerReading();
     this.updatePlumbBobHUD();
     this.updateGravityHUD();
+    this.updateEnvironmentalHUD();
     this.loadCardSignature = "";
     this.updateLoadHUD("Select a load from the cards or the trail to inspect it.");
     this.updateRouteHUD();
@@ -3490,7 +4100,8 @@ class Game {
         this.state.loads,
         this.getGravityVisualAngle(
           this.preferences.animations ? this.lastRenderTime : 0
-        )
+        ),
+        this.state.environmental
       );
     }
   }
@@ -3508,10 +4119,12 @@ class Game {
     const deltaTime = this.lastRenderTime > 0
       ? clampValue((time - this.lastRenderTime) / 1000, 0, 0.05)
       : 1 / 60;
+    updateInkOpacity(this.state.environmental, deltaTime);
     this.advanceRouteMovement(deltaTime);
     this.advancePlumbBobMovement(deltaTime);
     this.advanceLoadMovement(deltaTime);
     this.advanceGravityRotation(time);
+    this.updateEnvironmentalHUD();
     this.updateBalanceState();
     this.lastRenderTime = time;
     this.renderer.render(
@@ -3522,7 +4135,8 @@ class Game {
       this.state.inclinometer,
       this.state.route,
       this.state.loads,
-      this.getGravityVisualAngle(this.preferences.animations ? time : 0)
+      this.getGravityVisualAngle(this.preferences.animations ? time : 0),
+      this.state.environmental
     );
     this.scheduleFrame();
   }
