@@ -512,6 +512,314 @@ h1 {
   text-transform: uppercase;
 }
 
+.level-selection-message {
+  min-height: 20px;
+  margin: 14px 0 0;
+  color: var(--burgundy);
+  text-align: center;
+}
+
+.level-intro-screen,
+.level-complete-screen {
+  min-height: 520px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+.level-intro-screen {
+  position: relative;
+  overflow: hidden;
+  gap: 12px;
+}
+
+.level-intro-illustration {
+  position: relative;
+  width: min(100%, 440px);
+  height: 180px;
+  margin: 4px auto 10px;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  background:
+    radial-gradient(ellipse at 70% 22%, rgb(255 249 221 / 95%) 0 7%, transparent 7.5%),
+    linear-gradient(180deg, #f3ead4, #e9dcc0);
+  box-shadow: inset 0 0 26px rgb(130 94 52 / 9%);
+}
+
+.intro-sun {
+  position: absolute;
+  top: 24px;
+  right: 68px;
+  color: var(--gold);
+  font-size: 24px;
+}
+
+.intro-mountain {
+  position: absolute;
+  bottom: -48px;
+  width: 0;
+  height: 0;
+  border-right: 140px solid transparent;
+  border-bottom: 180px solid #9a8060;
+  border-left: 140px solid transparent;
+}
+
+.intro-mountain-back {
+  right: 26px;
+  border-right-width: 175px;
+  border-bottom-width: 148px;
+  border-left-width: 175px;
+  border-bottom-color: #b6a080;
+}
+
+.intro-mountain-front {
+  left: 15px;
+}
+
+.intro-path {
+  position: absolute;
+  right: -5px;
+  bottom: 12px;
+  left: 20%;
+  height: 25px;
+  border-top: 3px solid var(--gold);
+  border-radius: 50%;
+  transform: rotate(-9deg);
+}
+
+.intro-plumb {
+  position: absolute;
+  z-index: 1;
+  top: 49px;
+  left: 48%;
+  color: var(--burgundy);
+  font-size: 26px;
+  animation: intro-arrive 650ms ease-out both;
+}
+
+@keyframes intro-arrive {
+  from { opacity: 0; transform: translateY(-12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.level-intro-heading {
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.level-intro-heading .eyebrow span {
+  color: var(--gold);
+}
+
+.level-intro-actions,
+.completion-actions {
+  width: min(100%, 330px);
+  display: grid;
+  gap: 8px;
+}
+
+.level-intro-actions .menu-option,
+.completion-actions .menu-option {
+  width: 100%;
+  margin: 0;
+}
+
+.level-intro-actions .back-button,
+.completion-actions .back-button {
+  margin-top: 3px;
+}
+
+.level-complete-screen {
+  gap: 10px;
+  animation: completion-appear 700ms ease-out both;
+}
+
+@keyframes completion-appear {
+  from { opacity: 0; transform: translateY(8px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.completion-seal {
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+  color: var(--gold);
+  background: rgb(168 132 72 / 8%);
+  font-size: 30px;
+  box-shadow: 0 0 0 7px rgb(168 132 72 / 5%);
+}
+
+.level-complete-screen h1,
+.level-complete-screen h2 {
+  margin: 0;
+  font-family: "IM Fell English", Georgia, serif;
+}
+
+.level-complete-screen h1 {
+  color: var(--burgundy);
+  font-size: clamp(29px, 4vw, 42px);
+}
+
+.level-complete-screen h2 {
+  font-size: 25px;
+}
+
+.completion-objectives {
+  width: min(100%, 450px);
+  margin: 10px 0;
+  padding: 14px 22px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 16px;
+  border: 1px solid var(--rule);
+  background: rgb(255 252 241 / 45%);
+  list-style: none;
+  text-align: left;
+}
+
+.completion-objectives li {
+  color: #526247;
+}
+
+.completion-summary {
+  max-width: 520px;
+  margin: 0 0 10px;
+  color: var(--ink-soft);
+}
+
+.tutorial-panel,
+.level-objectives {
+  grid-column: 1 / -1;
+  border: 1px solid var(--rule);
+  background: rgb(255 252 241 / 60%);
+}
+
+.tutorial-panel {
+  grid-area: tutorial;
+  padding: 13px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  border-left: 3px solid var(--gold);
+}
+
+.tutorial-panel[hidden] {
+  display: none;
+}
+
+.tutorial-copy {
+  min-width: 0;
+}
+
+.tutorial-copy .eyebrow {
+  margin: 0 0 3px;
+  color: var(--gold);
+  font-size: 10px;
+}
+
+.tutorial-copy h2,
+.tutorial-copy p {
+  margin: 0;
+}
+
+.tutorial-copy h2 {
+  font-family: "IM Fell English", Georgia, serif;
+  font-size: 20px;
+}
+
+.tutorial-copy p:last-child {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.tutorial-actions {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 8px;
+}
+
+.tutorial-actions button,
+.objectives-heading button {
+  min-height: 34px;
+  padding: 5px 9px;
+  border: 1px solid var(--rule);
+  color: var(--burgundy);
+  background: var(--paper-light);
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.tutorial-actions button:first-child {
+  border-color: var(--gold);
+  background: rgb(168 132 72 / 10%);
+}
+
+.level-objectives {
+  grid-area: objectives;
+  padding: 10px 13px;
+}
+
+.objectives-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.objectives-heading h2 {
+  margin: 0 auto 0 0;
+  font-family: "IM Fell English", Georgia, serif;
+  font-size: 17px;
+}
+
+.objectives-heading > span {
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+#objectives-list {
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px 10px;
+  list-style: none;
+  font-size: 13px;
+}
+
+#objectives-list li {
+  display: flex;
+  gap: 6px;
+  color: var(--ink-soft);
+}
+
+#objectives-list li[data-complete="true"] {
+  color: #526247;
+}
+
+#objectives-list li span:first-child {
+  color: var(--gold);
+}
+
+.tutorial-highlight {
+  position: relative;
+  z-index: 2;
+  outline: 2px solid var(--gold) !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgb(168 132 72 / 12%) !important;
+  animation: tutorial-glow 1.5s ease-in-out infinite alternate;
+}
+
+@keyframes tutorial-glow {
+  from { outline-color: rgb(168 132 72 / 65%); }
+  to { outline-color: var(--gold); }
+}
+
 .back-button {
   min-height: 40px;
   margin: 25px auto 0;
@@ -732,6 +1040,8 @@ h1 {
   grid-template-areas:
     "heading heading"
     "intro intro"
+    "tutorial tutorial"
+    "objectives objectives"
     "plumb plumb"
     "route gravity"
     "route environment"
@@ -789,6 +1099,11 @@ h1 {
 
 .gameplay-intro {
   grid-area: intro;
+}
+
+.tutorial-panel,
+.level-objectives {
+  margin-bottom: 14px;
 }
 
 .plumb-bob-hud {
@@ -2048,6 +2363,8 @@ button:focus-visible {
     grid-template-areas:
       "heading"
       "intro"
+      "tutorial"
+      "objectives"
       "plumb"
       "route"
       "gravity"
@@ -2072,6 +2389,10 @@ button:focus-visible {
 
   .level-card {
     min-height: 180px;
+  }
+
+  #objectives-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .route-hud {
@@ -2234,6 +2555,43 @@ button:focus-visible {
 
   .gameplay-intro {
     font-size: 16px;
+  }
+
+  .tutorial-panel {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .tutorial-actions {
+    width: 100%;
+  }
+
+  .tutorial-actions button {
+    flex: 1;
+  }
+
+  .objectives-heading {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .objectives-heading h2 {
+    width: 100%;
+  }
+
+  .level-intro-screen,
+  .level-complete-screen {
+    min-height: auto;
+    padding: 28px 8px;
+  }
+
+  .level-intro-illustration {
+    height: 145px;
+  }
+
+  .completion-objectives {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .plumb-bob-hud {

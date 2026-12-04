@@ -122,7 +122,29 @@
               <span class="level-status"><span aria-hidden="true">⌑</span> Sealed</span>
             </button>
           </div>
+          <p class="level-selection-message" id="level-selection-message" role="status" aria-live="polite"></p>
           <button class="back-button" type="button" data-action="back"><span aria-hidden="true">←</span> Back to main menu</button>
+        </section>
+
+        <section class="screen content-screen level-intro-screen" id="screen-level-intro" data-screen-panel="level-intro" aria-labelledby="level-intro-title" hidden>
+          <div class="level-intro-illustration" aria-hidden="true">
+            <span class="intro-sun">✦</span>
+            <span class="intro-mountain intro-mountain-back"></span>
+            <span class="intro-mountain intro-mountain-front"></span>
+            <span class="intro-path"></span>
+            <span class="intro-plumb">♢</span>
+          </div>
+          <div class="screen-heading level-intro-heading">
+            <p class="eyebrow">LEVEL 01 <span aria-hidden="true">·</span> <span id="level-intro-difficulty">Beginner</span></p>
+            <h1 id="level-intro-title">The First Balance</h1>
+            <p class="screen-lede" id="level-intro-description">Every journey begins with balance. Guide the ancient weights safely across the manuscript path.</p>
+          </div>
+          <div class="level-intro-actions">
+            <button class="menu-option menu-option-primary" type="button" data-action="start-level">
+              <span class="option-icon" aria-hidden="true">✧</span><span>Start Level</span><span class="option-arrow" aria-hidden="true">→</span>
+            </button>
+            <button class="back-button" type="button" data-action="level-intro-back"><span aria-hidden="true">←</span> Back to Level Selection</button>
+          </div>
         </section>
 
         <section class="screen content-screen" id="screen-instructions" data-screen-panel="instructions" aria-labelledby="instructions-title" hidden>
@@ -189,6 +211,23 @@
           <button class="back-button" type="button" data-action="back"><span aria-hidden="true">←</span> Back to main menu</button>
         </section>
 
+        <section class="screen content-screen level-complete-screen" id="screen-level-complete" data-screen-panel="level-complete" aria-labelledby="level-complete-title" hidden>
+          <div class="completion-seal" aria-hidden="true">✦</div>
+          <p class="eyebrow">A new folio is inscribed</p>
+          <h1 id="level-complete-title">LEVEL 1 COMPLETED</h1>
+          <h2>The First Balance</h2>
+          <p class="screen-lede">You found your footing and carried the manuscript's weights safely home.</p>
+          <ul class="completion-objectives" id="completion-objectives"></ul>
+          <p class="completion-summary" id="completion-summary"></p>
+          <div class="completion-actions">
+            <button class="menu-option menu-option-primary" type="button" data-action="continue-level">
+              <span class="option-icon" aria-hidden="true">Ⅱ</span><span>Continue</span><span class="option-arrow" aria-hidden="true">→</span>
+            </button>
+            <button class="menu-option" type="button" data-action="replay-level"><span class="option-icon" aria-hidden="true">↻</span><span>Replay Level</span></button>
+            <button class="back-button" type="button" data-action="level-selection"><span aria-hidden="true">←</span> Return to Level Selection</button>
+          </div>
+        </section>
+
         <section class="screen gameplay-screen" id="screen-gameplay" data-screen-panel="gameplay" aria-labelledby="gameplay-title" hidden>
           <div class="gameplay-heading">
             <div class="gameplay-title-block">
@@ -208,6 +247,25 @@
             </div>
           </div>
           <p class="gameplay-intro" id="gameplay-message" aria-live="polite">Choose the highlighted connected passage and travel to the next junction. Move the plumb-bob to monitor balance and inclination.</p>
+          <section class="tutorial-panel" id="tutorial-panel" aria-live="polite" aria-labelledby="tutorial-title" hidden>
+            <div class="tutorial-copy">
+              <p class="eyebrow" id="tutorial-progress">Tutorial · 1 of 7</p>
+              <h2 id="tutorial-title"></h2>
+              <p id="tutorial-text"></p>
+            </div>
+            <div class="tutorial-actions">
+              <button type="button" id="tutorial-next" data-action="tutorial-next">Next</button>
+              <button type="button" data-action="tutorial-skip">Skip tutorial</button>
+            </div>
+          </section>
+          <section class="level-objectives" aria-labelledby="objectives-title">
+            <div class="objectives-heading">
+              <h2 id="objectives-title">Level objectives</h2>
+              <span id="objectives-progress">0 / 6 complete</span>
+              <button type="button" data-action="replay-tutorial">Replay tutorial</button>
+            </div>
+            <ul id="objectives-list"></ul>
+          </section>
           <div class="plumb-bob-hud" role="group" aria-label="Plumb-bob and inclinometer controls">
             <div class="plumb-bob-readout">
               <span class="plumb-bob-mark" aria-hidden="true">♢</span>
@@ -362,7 +420,7 @@
                 Your browser does not support the HTML canvas. Please use a modern browser.
               </canvas>
               <div class="canvas-caption" aria-hidden="true">
-                <span>THE MOUNTAIN PASS</span>
+                <span>THE FIRST BALANCE</span>
                 <span id="canvas-level-number">NO. 01</span>
               </div>
               <div class="pause-overlay" id="pause-overlay" hidden aria-hidden="true">

@@ -79,6 +79,60 @@ const PATH_SEGMENT_DEFINITIONS = Object.freeze([
   },
 ]);
 
+const LEVEL_ONE_ROUTE_DEFINITIONS = Object.freeze([
+  {
+    id: "first-ledge",
+    label: "First ledge",
+    type: "level",
+    start: { x: 138, y: 420 },
+    geometry: [{ type: "line", end: { x: 280, y: 420 } }],
+  },
+  {
+    id: "gentle-ascent",
+    label: "Gentle ascent",
+    type: "uphill",
+    start: { x: 280, y: 420 },
+    geometry: [{
+      type: "cubic",
+      control1: { x: 322, y: 420 },
+      control2: { x: 330, y: 370 },
+      end: { x: 380, y: 370 },
+    }],
+  },
+  {
+    id: "middle-traverse",
+    label: "Middle traverse",
+    type: "level",
+    start: { x: 380, y: 370 },
+    geometry: [{ type: "line", end: { x: 530, y: 370 } }],
+    balanceRequired: true,
+  },
+  {
+    id: "gentle-descent",
+    label: "Gentle descent",
+    type: "downhill",
+    start: { x: 530, y: 370 },
+    geometry: [{
+      type: "cubic",
+      control1: { x: 574, y: 370 },
+      control2: { x: 596, y: 398 },
+      end: { x: 650, y: 398 },
+    }],
+  },
+  {
+    id: "final-ledge",
+    label: "Final ledge",
+    type: "uphill",
+    start: { x: 650, y: 398 },
+    geometry: [{
+      type: "cubic",
+      control1: { x: 710, y: 398 },
+      control2: { x: 782, y: 360 },
+      end: { x: 847, y: 360 },
+    }],
+  },
+]);
+
 const PATH_HIT_RADIUS = 42;
 const PATHWAY_HALF_WIDTH = 37;
 const PATH_CURVE_SAMPLES = 16;
@@ -152,6 +206,24 @@ const LOAD_DEFINITIONS = Object.freeze([
     weight: 1.8,
     dimensions: { width: 40, height: 26 },
     position: { x: 275, y: 454 },
+  },
+]);
+const LEVEL_ONE_LOAD_DEFINITIONS = Object.freeze([
+  {
+    id: "parchment-bundle",
+    label: "Parchment bundle",
+    type: "bundle",
+    weight: 0.55,
+    dimensions: { width: 32, height: 24 },
+    position: { x: 142, y: 454 },
+  },
+  {
+    id: "small-parchment-bundle",
+    label: "Small parchment bundle",
+    type: "bundle",
+    weight: 0.7,
+    dimensions: { width: 32, height: 24 },
+    position: { x: 184, y: 454 },
   },
 ]);
 
@@ -272,6 +344,91 @@ const ENVIRONMENTAL_OBSTACLE_DEFINITIONS = Object.freeze([
   },
 ]);
 
+const LEVEL_ONE_ENVIRONMENT_DEFINITIONS = Object.freeze({
+  inkMarkings: Object.freeze(INK_MARKING_DEFINITIONS.slice(0, 2)),
+  inkZones: Object.freeze([
+    Object.freeze({
+      id: "ink-zone-first-ledge",
+      position: Object.freeze({ x: 235, y: 420 }),
+      radius: 22,
+      segmentId: "first-ledge",
+      opacity: 0.72,
+      fadeRate: 0.028,
+    }),
+  ]),
+  obstacles: Object.freeze([
+    Object.freeze({
+      id: "level-one-fallen-parchment",
+      type: "fallen-parchment",
+      label: "Loose parchment",
+      position: Object.freeze({ x: 450, y: 405 }),
+      dimensions: Object.freeze({ width: 24, height: 15 }),
+      segmentId: "middle-traverse",
+      warningRadius: 46,
+      solid: false,
+    }),
+  ]),
+});
+
+const LEVEL_ONE_CONFIG = Object.freeze({
+  number: "01",
+  title: "The First Balance",
+  difficulty: "Beginner",
+  description: "Every journey begins with balance. Guide the ancient weights safely across the manuscript path.",
+  routeDefinitions: LEVEL_ONE_ROUTE_DEFINITIONS,
+  loadDefinitions: LEVEL_ONE_LOAD_DEFINITIONS,
+  environmentDefinitions: LEVEL_ONE_ENVIRONMENT_DEFINITIONS,
+  requiredDeliveryCount: LEVEL_ONE_LOAD_DEFINITIONS.length,
+  finalSegmentId: "final-ledge",
+});
+
+const LEVEL_ONE_TUTORIAL_STEPS = Object.freeze([
+  Object.freeze({
+    title: "Meet the plumb-bob",
+    text: "The bob follows gravity. Its position gives the inclinometer a steady vertical reference.",
+    selectors: [".plumb-bob-hud"],
+  }),
+  Object.freeze({
+    title: "Reposition the bob",
+    text: "Drag the bob inside the canvas, or focus it and use Space with the arrow keys to move it.",
+    selectors: [".plumb-bob-hud", "#game-canvas"],
+  }),
+  Object.freeze({
+    title: "Read the inclinometer",
+    text: "The angle and needle show the selected path's incline. Choose a connected passage to read it.",
+    selectors: [".measurement-readout", ".route-hud"],
+  }),
+  Object.freeze({
+    title: "Move a bundle",
+    text: "Select a parchment bundle, drag it to reposition, then choose Load selected to add it to the caravan.",
+    selectors: [".load-hud"],
+  }),
+  Object.freeze({
+    title: "Find a steady balance",
+    text: "Watch the balance meter. Shift the bob or bundle until the status returns to STABLE before the middle traverse.",
+    selectors: [".balance-hud"],
+  }),
+  Object.freeze({
+    title: "Follow the switchback",
+    text: "Travel only along the highlighted connected passage. The route tracker counts each completed section.",
+    selectors: [".route-hud"],
+  }),
+  Object.freeze({
+    title: "Expect gravity to turn",
+    text: "Every five completed actions, gravity turns clockwise. Watch the arrow and reposition the bob when it shifts.",
+    selectors: [".gravity-hud"],
+  }),
+]);
+
+const LEVEL_ONE_OBJECTIVE_DEFINITIONS = Object.freeze([
+  Object.freeze({ id: "tutorial", label: "Complete the tutorial" }),
+  Object.freeze({ id: "reposition", label: "Reposition a parchment bundle" }),
+  Object.freeze({ id: "balance", label: "Stabilize the loaded caravan" }),
+  Object.freeze({ id: "route", label: "Navigate the switchback" }),
+  Object.freeze({ id: "destination", label: "Reach the destination" }),
+  Object.freeze({ id: "deliveries", label: "Deliver both bundles" }),
+]);
+
 const INK_VISIBILITY_THRESHOLD = 0.04;
 const INK_WARNING_THRESHOLD = 0.12;
 
@@ -279,8 +436,8 @@ function clampValue(value, minimum, maximum) {
   return Math.min(maximum, Math.max(minimum, value));
 }
 
-function createInkMarkings() {
-  return INK_MARKING_DEFINITIONS.map((definition) => ({
+function createInkMarkings(definitions = INK_MARKING_DEFINITIONS) {
+  return definitions.map((definition) => ({
     ...definition,
     position: { ...definition.position },
     visible: true,
@@ -288,8 +445,8 @@ function createInkMarkings() {
   }));
 }
 
-function createInkZones() {
-  return INK_ZONE_DEFINITIONS.map((definition) => ({
+function createInkZones(definitions = INK_ZONE_DEFINITIONS) {
+  return definitions.map((definition) => ({
     ...definition,
     position: { ...definition.position },
     visible: true,
@@ -298,8 +455,8 @@ function createInkZones() {
   }));
 }
 
-function createEnvironmentalObstacles() {
-  return ENVIRONMENTAL_OBSTACLE_DEFINITIONS.map((definition) => ({
+function createEnvironmentalObstacles(definitions = ENVIRONMENTAL_OBSTACLE_DEFINITIONS) {
+  return definitions.map((definition) => ({
     ...definition,
     position: { ...definition.position },
     dimensions: { ...definition.dimensions },
@@ -311,11 +468,11 @@ function createEnvironmentalObstacles() {
   }));
 }
 
-function createEnvironmentalState() {
+function createEnvironmentalState(definitions = {}) {
   return {
-    inkMarkings: createInkMarkings(),
-    inkZones: createInkZones(),
-    obstacles: createEnvironmentalObstacles(),
+    inkMarkings: createInkMarkings(definitions.inkMarkings),
+    inkZones: createInkZones(definitions.inkZones),
+    obstacles: createEnvironmentalObstacles(definitions.obstacles),
     status: "safe",
     headline: "SAFE PATHWAY",
     message: "Safe Passage Available.",
@@ -822,8 +979,8 @@ function updatePlumbBobGravityBehaviour(state, animationsEnabled) {
   return movement;
 }
 
-function createLoadObjects() {
-  return LOAD_DEFINITIONS.map((definition) => {
+function createLoadObjects(definitions = LOAD_DEFINITIONS) {
+  return definitions.map((definition) => {
     const position = { ...definition.position };
     return {
       id: definition.id,
@@ -912,6 +1069,7 @@ function createPathSegments(definitions = PATH_SEGMENT_DEFINITIONS) {
       length,
       angle,
       curved: definition.geometry.some((command) => command.type === "cubic"),
+      balanceRequired: definition.balanceRequired === true,
     };
   });
 
@@ -1347,6 +1505,16 @@ function createPlumbBob(environment) {
   };
 }
 
+function createLevelOneProgress() {
+  return {
+    tutorialComplete: false,
+    repositionedLoadIds: new Set(),
+    balanceMaintained: false,
+    deliveredLoadIds: new Set(),
+    completionShown: false,
+  };
+}
+
 class GameState {
   constructor() {
     this.levelCount = GAME_CONFIG.levelCount;
@@ -1361,18 +1529,19 @@ class GameState {
     this.environment = {
       width: 1000,
       height: 560,
-      name: "The Mountain Pass",
+      name: "The First Balance",
       playableBounds: { left: 55, top: 140, right: 945, bottom: 490 },
-      pathSegments: createPathSegments(),
+      pathSegments: createPathSegments(LEVEL_ONE_CONFIG.routeDefinitions),
     };
     this.plumbBob = createPlumbBob(this.environment);
     this.inclinometer = createInclinometer();
     this.balancePhysics = createBalancePhysics(this.environment);
     this.route = createRouteState(this.environment.pathSegments);
     this.playerPosition = this.route.playerPosition;
-    this.loads = createLoadObjects();
-    this.environmental = createEnvironmentalState();
+    this.loads = createLoadObjects(LEVEL_ONE_CONFIG.loadDefinitions);
+    this.environmental = createEnvironmentalState(LEVEL_ONE_CONFIG.environmentDefinitions);
     this.collisionState = createCollisionState();
+    this.levelOneProgress = createLevelOneProgress();
     this.selectedLoadId = null;
     this.objectPositions = {
       start: { x: 0.12, y: 0.74 },
@@ -1388,7 +1557,7 @@ class GameState {
   }  
 
   startLevel(levelIndex) {
-    if (!Number.isInteger(levelIndex) || levelIndex < 0 || levelIndex >= this.unlockedLevels) {
+    if (levelIndex !== 0 || levelIndex >= this.unlockedLevels) {
       return false;
     }
 
@@ -1397,12 +1566,14 @@ class GameState {
     this.levelIndex = levelIndex;
     this.gameRunning = true;
     this.gamePaused = false;
-    this.environment.pathSegments = createPathSegments();
+    this.environment.pathSegments = createPathSegments(LEVEL_ONE_CONFIG.routeDefinitions);
+    this.environment.name = LEVEL_ONE_CONFIG.title;
     this.route = createRouteState(this.environment.pathSegments);
     this.playerPosition = this.route.playerPosition;
-    this.loads = createLoadObjects();
-    this.environmental = createEnvironmentalState();
+    this.loads = createLoadObjects(LEVEL_ONE_CONFIG.loadDefinitions);
+    this.environmental = createEnvironmentalState(LEVEL_ONE_CONFIG.environmentDefinitions);
     this.collisionState = createCollisionState();
+    this.levelOneProgress = createLevelOneProgress();
     this.selectedLoadId = null;
     this.plumbBob = createPlumbBob(this.environment);
     this.plumbBob.active = true;
@@ -2827,6 +2998,8 @@ class Game {
     }
 
     this.state = new GameState();
+    this.progress = this.loadProgress();
+    this.state.unlockedLevels = this.progress.unlockedLevels;
     this.renderer = new FolioRenderer(this.context, this.state.environment);
     this.screenPanels = new Map(
       Array.from(this.app.querySelectorAll("[data-screen-panel]"), (panel) => [panel.dataset.screenPanel, panel])
@@ -2857,6 +3030,8 @@ class Game {
     };
     this.routeOptionSignature = "";
     this.loadCardSignature = "";
+    this.objectiveStatusSignature = "";
+    this.tutorialStepIndex = 0;
     this.resizeObserver = new ResizeObserver(() => this.resize());
 
     this.app.addEventListener("click", (event) => this.handleClick(event));
@@ -2869,6 +3044,7 @@ class Game {
     this.canvas.addEventListener("keydown", (event) => this.handleCanvasKeyDown(event));
     this.resizeObserver.observe(this.canvas);
     this.updatePreferenceControls();
+    this.updateLevelCards();
     this.updateInclinometerReading();
     this.updateGravityHUD();
     this.updateEnvironmentalHUD();
@@ -2901,6 +3077,183 @@ class Game {
     }
 
     return defaults;
+  }
+
+  loadProgress() {
+    try {
+      const saved = window.localStorage.getItem("gravity-of-ink-progress");
+      if (!saved) return { level1Completed: false, unlockedLevels: 1 };
+
+      const parsed = JSON.parse(saved);
+      const level1Completed = parsed.level1Completed === true;
+      return {
+        level1Completed,
+        unlockedLevels: level1Completed ? 2 : 1,
+      };
+    } catch (error) {
+      console.error("Could not load saved level progress.", error);
+      return { level1Completed: false, unlockedLevels: 1 };
+    }
+  }
+
+  saveProgress() {
+    try {
+      window.localStorage.setItem("gravity-of-ink-progress", JSON.stringify(this.progress));
+    } catch (error) {
+      console.error("Could not save level progress.", error);
+      const message = this.app.querySelector("#level-selection-message");
+      if (message) message.textContent = "Level progress could not be saved in this browser.";
+    }
+  }
+
+  updateLevelCards() {
+    const levelOneCard = this.app.querySelector('[data-level="0"]');
+    const levelTwoCard = this.app.querySelector('[data-level="1"]');
+    const levelOneStatus = levelOneCard?.querySelector(".level-status");
+    const levelTwoStatus = levelTwoCard?.querySelector(".level-status");
+    if (levelOneStatus) {
+      levelOneStatus.textContent = this.progress.level1Completed ? "Completed · replay any time" : "Available to play";
+    }
+    if (levelTwoCard) {
+      const unlocked = this.state.unlockedLevels >= 2;
+      levelTwoCard.disabled = !unlocked;
+      levelTwoCard.classList.toggle("level-available", unlocked);
+      levelTwoCard.classList.toggle("level-locked", !unlocked);
+      levelTwoCard.setAttribute(
+        "aria-label",
+        unlocked ? "Level 2, The Crooked Path, unlocked for a later folio"
+          : "Level 2, The Crooked Path, locked"
+      );
+    }
+    if (levelTwoStatus && this.state.unlockedLevels >= 2) {
+      levelTwoStatus.textContent = "Unlocked · gameplay in a later folio";
+    }
+  }
+
+  getLevelOneObjectiveStatus() {
+    const progress = this.state.levelOneProgress;
+    const route = this.state.route;
+    return {
+      tutorial: progress.tutorialComplete,
+      reposition: progress.repositionedLoadIds.size > 0,
+      balance: progress.balanceMaintained,
+      route: route.completedSegmentIds.length >= Math.max(1, route.segments.length - 1),
+      destination: route.completed,
+      deliveries: progress.deliveredLoadIds.size >= LEVEL_ONE_CONFIG.requiredDeliveryCount,
+    };
+  }
+
+  updateObjectivesHUD() {
+    const list = this.app.querySelector("#objectives-list");
+    const progressElement = this.app.querySelector("#objectives-progress");
+    if (!list || !progressElement) return;
+
+    const completed = this.getLevelOneObjectiveStatus();
+    const completedCount = Object.values(completed).filter(Boolean).length;
+    progressElement.textContent = `${completedCount} / ${LEVEL_ONE_OBJECTIVE_DEFINITIONS.length} complete`;
+    const signature = LEVEL_ONE_OBJECTIVE_DEFINITIONS
+      .map((objective) => `${objective.id}:${completed[objective.id]}`)
+      .join("|");
+    if (signature === this.objectiveStatusSignature) return;
+    this.objectiveStatusSignature = signature;
+    list.replaceChildren(...LEVEL_ONE_OBJECTIVE_DEFINITIONS.map((objective) => {
+      const item = document.createElement("li");
+      item.dataset.complete = String(completed[objective.id]);
+      const mark = document.createElement("span");
+      mark.setAttribute("aria-hidden", "true");
+      mark.textContent = completed[objective.id] ? "✓" : "○";
+      const label = document.createElement("span");
+      label.textContent = objective.label;
+      item.append(mark, label);
+      return item;
+    }));
+  }
+
+  updateTutorialHUD() {
+    const panel = this.app.querySelector("#tutorial-panel");
+    const title = this.app.querySelector("#tutorial-title");
+    const text = this.app.querySelector("#tutorial-text");
+    const progress = this.app.querySelector("#tutorial-progress");
+    const nextButton = this.app.querySelector("#tutorial-next");
+    const skipButton = this.app.querySelector('[data-action="tutorial-skip"]');
+    const replayButton = this.app.querySelector('[data-action="replay-tutorial"]');
+    if (!panel || !title || !text || !progress || !nextButton) return;
+
+    this.app.querySelectorAll(".tutorial-highlight").forEach((element) => {
+      element.classList.remove("tutorial-highlight");
+    });
+    nextButton.disabled = this.state.gamePaused;
+    if (skipButton) skipButton.disabled = this.state.gamePaused;
+    if (replayButton) replayButton.disabled = this.state.gamePaused;
+    const step = LEVEL_ONE_TUTORIAL_STEPS[this.tutorialStepIndex];
+    if (!step || this.state.levelOneProgress.tutorialComplete) {
+      panel.hidden = true;
+      this.updateObjectivesHUD();
+      return;
+    }
+
+    panel.hidden = false;
+    title.textContent = step.title;
+    text.textContent = step.text;
+    progress.textContent = `Tutorial · ${this.tutorialStepIndex + 1} of ${LEVEL_ONE_TUTORIAL_STEPS.length}`;
+    nextButton.textContent = this.tutorialStepIndex === LEVEL_ONE_TUTORIAL_STEPS.length - 1
+      ? "Finish tutorial"
+      : "Next";
+    for (const selector of step.selectors) {
+      this.app.querySelectorAll(selector).forEach((element) => element.classList.add("tutorial-highlight"));
+    }
+  }
+
+  advanceTutorial(skip = false) {
+    if (
+      this.state.scene !== "gameplay"
+      || this.state.gamePaused
+      || this.state.levelOneProgress.tutorialComplete
+    ) return;
+    if (skip || this.tutorialStepIndex >= LEVEL_ONE_TUTORIAL_STEPS.length - 1) {
+      this.state.levelOneProgress.tutorialComplete = true;
+      this.tutorialStepIndex = LEVEL_ONE_TUTORIAL_STEPS.length;
+      this.updateTutorialHUD();
+      this.showGameFeedback(skip ? "Tutorial skipped. The objectives remain in view." : "Tutorial complete. Your journey begins.");
+      this.updateObjectivesHUD();
+      return;
+    }
+    this.tutorialStepIndex += 1;
+    this.updateTutorialHUD();
+  }
+
+  replayTutorial() {
+    if (this.state.scene !== "gameplay" || !this.state.gameRunning || this.state.gamePaused) return;
+    this.state.levelOneProgress.tutorialComplete = false;
+    this.tutorialStepIndex = 0;
+    this.updateTutorialHUD();
+    this.updateObjectivesHUD();
+  }
+
+  completeLevelOne() {
+    const progress = this.state.levelOneProgress;
+    if (progress.completionShown || !this.state.route.completed) return;
+    if (!Object.values(this.getLevelOneObjectiveStatus()).every(Boolean)) return;
+    progress.completionShown = true;
+    this.progress.level1Completed = true;
+    this.progress.unlockedLevels = Math.max(this.progress.unlockedLevels, 2);
+    this.state.unlockedLevels = this.progress.unlockedLevels;
+    this.saveProgress();
+    this.updateLevelCards();
+    const list = this.app.querySelector("#completion-objectives");
+    if (list) {
+      list.replaceChildren(...LEVEL_ONE_OBJECTIVE_DEFINITIONS.map((objective) => {
+        const item = document.createElement("li");
+        item.textContent = `✓ ${objective.label}`;
+        return item;
+      }));
+    }
+    const summary = this.app.querySelector("#completion-summary");
+    if (summary) {
+      const deliveries = progress.deliveredLoadIds.size;
+      summary.textContent = `${deliveries} parchment bundles delivered · ${this.state.route.completedSegmentIds.length} of ${this.state.route.segments.length} pathway sections completed. The next folio is now unlocked.`;
+    }
+    this.showScreen("level-complete");
   }
 
   savePreferences() {
@@ -3012,7 +3365,11 @@ class Game {
     }
 
     if (control.dataset.action === "begin") {
+      this.showScreen("level-intro");
+    } else if (control.dataset.action === "start-level") {
       this.startLevel(0);
+    } else if (control.dataset.action === "level-intro-back") {
+      this.showScreen("levels");
     } else if (control.dataset.action === "back") {
       this.showScreen("menu");
     } else if (control.dataset.action === "pause") {
@@ -3027,10 +3384,26 @@ class Game {
       this.startRouteTravel();
     } else if (control.dataset.action === "restart-route") {
       this.restartRoute();
+    } else if (control.dataset.action === "tutorial-next") {
+      this.advanceTutorial();
+    } else if (control.dataset.action === "tutorial-skip") {
+      this.advanceTutorial(true);
+    } else if (control.dataset.action === "replay-tutorial") {
+      this.replayTutorial();
+    } else if (control.dataset.action === "continue-level" || control.dataset.action === "level-selection") {
+      this.showScreen("levels");
+    } else if (control.dataset.action === "replay-level") {
+      this.startLevel(0);
     } else if (control.dataset.setting) {
       this.toggleSetting(control.dataset.setting);
     } else if (control.dataset.level !== undefined) {
-      this.startLevel(Number(control.dataset.level));
+      const levelIndex = Number(control.dataset.level);
+      if (levelIndex === 0) {
+        this.showScreen("level-intro");
+      } else if (levelIndex === 1 && this.progress.level1Completed) {
+        const message = this.app.querySelector("#level-selection-message");
+        if (message) message.textContent = "The Crooked Path is unlocked and will open in a later folio.";
+      }
     }
   }
 
@@ -3054,6 +3427,16 @@ class Game {
   registerPlayerAction(feedback = null) {
     this.state.actionCount += 1;
     if (feedback) this.showGameFeedback(feedback);
+    if (
+      this.state.gravityRotationCount === 0
+      && this.state.actionCount === this.state.actionsPerGravityTurn - 1
+    ) {
+      this.showGameFeedback(
+        "Tutorial: Gravity shifts clockwise after your next action. Watch the arrow.",
+        4500,
+        1
+      );
+    }
     if (checkGravityActionThreshold(this.state)) {
       this.rotateGravityClockwise();
       return;
@@ -3658,6 +4041,7 @@ class Game {
       }
       if (route.completed) {
         load.status = "delivered";
+        this.state.levelOneProgress.deliveredLoadIds.add(load.id);
         load.active = false;
         load.requiresPath = false;
         load.isSelected = false;
@@ -3683,6 +4067,7 @@ class Game {
       .map((load) => `${load.label} successfully transported.`)
       .join(" ");
     this.updateLoadHUD(deliveryMessage || null);
+    this.updateObjectivesHUD();
     if (deliveredLoads.length > 0) {
       this.showGameFeedback(
         deliveredLoads.length === 1
@@ -3905,6 +4290,40 @@ class Game {
       this.updateRouteHUD();
       return;
     }
+    if (segment.balanceRequired) {
+      const progress = this.state.levelOneProgress;
+      const aboardCount = this.state.loads.filter((load) => load.status === "aboard").length;
+      if (!progress.tutorialComplete) {
+        route.message = "Complete or skip the tutorial before crossing the middle traverse.";
+      } else if (progress.repositionedLoadIds.size === 0) {
+        route.message = "Reposition a parchment bundle before crossing the middle traverse.";
+      } else if (aboardCount === 0) {
+        route.message = "Load a bundle onto the caravan before crossing the middle traverse.";
+      } else if (!progress.balanceMaintained || this.state.balancePhysics.stability !== "STABLE") {
+        route.message = "Stabilize the loaded caravan before crossing the middle traverse.";
+      } else {
+        route.message = "";
+      }
+      if (route.message) {
+        this.updateRouteHUD();
+        this.showGameFeedback(route.message, 2800, 1);
+        return;
+      }
+    }
+    if (segment.id === LEVEL_ONE_CONFIG.finalSegmentId) {
+      const aboardCount = this.state.loads.filter((load) => load.status === "aboard").length;
+      if (
+        !this.state.levelOneProgress.tutorialComplete
+        || this.state.levelOneProgress.repositionedLoadIds.size === 0
+        || !this.state.levelOneProgress.balanceMaintained
+        || aboardCount < LEVEL_ONE_CONFIG.requiredDeliveryCount
+      ) {
+        route.message = "Before the final ledge, finish the tutorial, steady the loaded caravan, and load both bundles.";
+        this.updateRouteHUD();
+        this.showGameFeedback(route.message, 2800, 1);
+        return;
+      }
+    }
     if (isRouteSegmentBlocked(this.state.environmental, segment.id, segment)) {
       route.message = "Route section blocked. Choose another connected passage.";
       this.showRouteCollisionFeedback(segment);
@@ -4034,6 +4453,10 @@ class Game {
         2400,
         3
       );
+      this.updateObjectivesHUD();
+      this.completeLevelOne();
+    } else {
+      this.updateObjectivesHUD();
     }
   }
 
@@ -4211,7 +4634,9 @@ class Game {
         && finalPosition
         && Math.hypot(finalPosition.x - startPosition.x, finalPosition.y - startPosition.y) > 1
       ) {
+        this.state.levelOneProgress.repositionedLoadIds.add(load.id);
         this.registerPlayerAction("Load repositioned.");
+        this.updateObjectivesHUD();
       }
       this.requestRender();
       return;
@@ -4530,6 +4955,15 @@ class Game {
       );
     }
     this.updateBalanceHUD();
+    const aboardLoads = this.state.loads.filter((load) => load.status === "aboard");
+    const objectsSettled = !this.state.route.isMoving
+      && !this.state.plumbBob.isMoving
+      && !this.state.plumbBob.isSettling
+      && aboardLoads.every((load) => !load.isMoving && !load.isSettling);
+    if (aboardLoads.length > 0 && objectsSettled && physics.stability === "STABLE") {
+      this.state.levelOneProgress.balanceMaintained = true;
+    }
+    this.updateObjectivesHUD();
   }
 
   updateBalanceHUD() {
@@ -4719,6 +5153,7 @@ class Game {
     this.state.plumbBob.active = !paused;
     this.updatePauseOverlay();
     this.updatePlumbBobHUD(paused ? "Paused" : null);
+    this.updateTutorialHUD();
     this.updateRouteHUD();
     this.updateLoadHUD();
     if (paused) {
@@ -4765,14 +5200,14 @@ class Game {
     this.gravityRotation.pendingTurns = 0;
     this.gravityRotation.messageUntil = 0;
 
-    const levelNames = ["The First Balance", "The Crooked Path", "Weight of Secrets", "Turning Gravity", "The Final Manuscript"];
+    const levelNames = [LEVEL_ONE_CONFIG.title];
     const romanNumerals = ["I", "II", "III", "IV", "V"];
     const levelNumber = String(levelIndex + 1).padStart(2, "0");
     this.app.querySelector("#gameplay-title").textContent = levelNames[levelIndex];
     this.app.querySelector("#gameplay-folio").textContent = `LEVEL ${romanNumerals[levelIndex]}`;
     this.app.querySelector("#canvas-level-number").textContent = `NO. ${levelNumber}`;
     this.app.querySelector("#gameplay-message").textContent =
-      "Choose the highlighted connected passage and travel to the next junction. Move the plumb-bob to monitor balance and inclination.";
+      "Every journey begins with balance. Follow the short tutorial, then guide both parchment bundles along the marked trail.";
     this.updateInclinometerReading();
     this.updatePlumbBobHUD();
     this.updateGravityHUD();
@@ -4783,6 +5218,9 @@ class Game {
     this.updateRouteHUD();
     this.updatePauseOverlay();
     this.showScreen("gameplay");
+    this.tutorialStepIndex = 0;
+    this.updateTutorialHUD();
+    this.updateObjectivesHUD();
   }
 
   resize() {
