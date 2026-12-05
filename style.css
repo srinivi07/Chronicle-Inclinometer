@@ -629,6 +629,45 @@ h1 {
   left: 59%;
 }
 
+.level-three-illustration {
+  background:
+    radial-gradient(ellipse at 72% 20%, rgb(255 249 221 / 95%) 0 7%, transparent 7.5%),
+    linear-gradient(180deg, #eee2c7, #decba5);
+}
+
+.level-three-illustration .intro-mountain-back {
+  right: -20px;
+  border-bottom-color: #94805f;
+}
+
+.level-three-illustration .intro-mountain-front {
+  left: -58px;
+  border-bottom-color: #725d46;
+}
+
+.level-three-illustration .intro-path {
+  right: 2%;
+  left: 16%;
+  height: 58px;
+  border-top: 4px double var(--gold);
+  border-radius: 55% 18% 0 40%;
+  transform: rotate(-19deg);
+}
+
+.level-three-illustration .intro-plumb {
+  top: 58px;
+  left: 68%;
+  color: #702f39;
+}
+
+.checkpoint-progress {
+  margin: 6px 0 0;
+  color: var(--burgundy);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
 @keyframes intro-arrive {
   from { opacity: 0; transform: translateY(-12px); }
   to { opacity: 1; transform: translateY(0); }

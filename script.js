@@ -350,6 +350,118 @@ const LEVEL_TWO_LOAD_DEFINITIONS = Object.freeze([
   },
 ]);
 
+const LEVEL_THREE_ROUTE_DEFINITIONS = Object.freeze([
+  {
+    id: "secret-approach",
+    label: "Secret approach",
+    type: "level",
+    start: { x: 138, y: 420 },
+    halfWidth: 34,
+    geometry: [{ type: "line", end: { x: 238, y: 420 } }],
+  },
+  {
+    id: "hidden-ascent",
+    label: "Hidden ascent",
+    type: "uphill",
+    start: { x: 238, y: 420 },
+    halfWidth: 30,
+    geometry: [{
+      type: "cubic",
+      control1: { x: 278, y: 420 },
+      control2: { x: 274, y: 354 },
+      end: { x: 326, y: 354 },
+    }],
+  },
+  {
+    id: "cipher-ledge",
+    label: "Cipher ledge",
+    type: "level",
+    start: { x: 326, y: 354 },
+    halfWidth: 25,
+    balanceRequired: true,
+    geometry: [{ type: "line", end: { x: 420, y: 354 } }],
+  },
+  {
+    id: "forgotten-switchback",
+    label: "Forgotten switchback",
+    type: "uphill",
+    start: { x: 420, y: 354 },
+    halfWidth: 27,
+    geometry: [{
+      type: "cubic",
+      control1: { x: 454, y: 354 },
+      control2: { x: 448, y: 298 },
+      end: { x: 500, y: 298 },
+    }],
+  },
+  {
+    id: "sealed-narrow",
+    label: "Sealed narrow",
+    type: "level",
+    start: { x: 500, y: 298 },
+    halfWidth: 22,
+    balanceRequired: true,
+    geometry: [{ type: "line", end: { x: 596, y: 298 } }],
+  },
+  {
+    id: "knowledge-descent",
+    label: "Knowledge descent",
+    type: "downhill",
+    start: { x: 596, y: 298 },
+    halfWidth: 29,
+    geometry: [{
+      type: "cubic",
+      control1: { x: 632, y: 298 },
+      control2: { x: 646, y: 348 },
+      end: { x: 690, y: 348 },
+    }],
+  },
+  {
+    id: "archive-shelf",
+    label: "Archive shelf",
+    type: "level",
+    start: { x: 690, y: 348 },
+    halfWidth: 26,
+    balanceRequired: true,
+    geometry: [{ type: "line", end: { x: 758, y: 348 } }],
+  },
+  {
+    id: "mountain-cipher",
+    label: "Mountain cipher",
+    type: "uphill",
+    start: { x: 758, y: 348 },
+    halfWidth: 27,
+    geometry: [{
+      type: "cubic",
+      control1: { x: 792, y: 348 },
+      control2: { x: 780, y: 270 },
+      end: { x: 820, y: 270 },
+    }],
+  },
+  {
+    id: "descending-vault",
+    label: "Descending vault",
+    type: "downhill",
+    start: { x: 820, y: 270 },
+    halfWidth: 24,
+    balanceRequired: true,
+    geometry: [{
+      type: "cubic",
+      control1: { x: 855, y: 270 },
+      control2: { x: 840, y: 208 },
+      end: { x: 870, y: 196 },
+    }],
+  },
+  {
+    id: "final-chamber",
+    label: "Final chamber",
+    type: "level",
+    start: { x: 870, y: 196 },
+    halfWidth: 30,
+    geometry: [{ type: "line", end: { x: 847, y: 196 } }],
+  },
+]);
+
 const LEVEL_TWO_ENVIRONMENT_DEFINITIONS = Object.freeze({
   inkMarkings: Object.freeze([
     Object.freeze({
@@ -428,6 +540,145 @@ const LEVEL_TWO_ENVIRONMENT_DEFINITIONS = Object.freeze({
       dimensions: Object.freeze({ width: 28, height: 9 }),
       segmentId: "final-turn",
       warningRadius: 60,
+      solid: true,
+    }),
+  ]),
+});
+
+const LEVEL_THREE_LOAD_DEFINITIONS = Object.freeze([
+  {
+    id: "cipher-pouch",
+    label: "Cipher parchment bundle",
+    type: "bundle",
+    weight: 0.5,
+    dimensions: { width: 30, height: 22 },
+    position: { x: 128, y: 462 },
+  },
+  {
+    id: "archive-crate",
+    label: "Archive wooden crate",
+    type: "crate",
+    weight: 1.75,
+    dimensions: { width: 38, height: 30 },
+    position: { x: 172, y: 462 },
+  },
+  {
+    id: "sealed-knowledge-case",
+    label: "Sealed knowledge case",
+    type: "heavy",
+    weight: 2.8,
+    dimensions: { width: 44, height: 34 },
+    position: { x: 222, y: 462 },
+  },
+  {
+    id: "secret-weighted-seal",
+    label: "Secret weighted seal",
+    type: "ornament",
+    weight: 3.25,
+    dimensions: { width: 34, height: 34 },
+    position: { x: 270, y: 462 },
+  },
+]);
+
+const LEVEL_THREE_CHECKPOINT_DEFINITIONS = Object.freeze([
+  Object.freeze({
+    id: "cipher-ledger-seal",
+    label: "Cipher ledger",
+    segmentId: "cipher-ledge",
+    position: Object.freeze({ x: 373, y: 354 }),
+  }),
+  Object.freeze({
+    id: "sealed-archive-seal",
+    label: "Sealed archive",
+    segmentId: "sealed-narrow",
+    position: Object.freeze({ x: 548, y: 298 }),
+  }),
+  Object.freeze({
+    id: "hidden-vault-seal",
+    label: "Hidden vault",
+    segmentId: "descending-vault",
+    position: Object.freeze({ x: 854, y: 238 }),
+  }),
+]);
+
+const LEVEL_THREE_ENVIRONMENT_DEFINITIONS = Object.freeze({
+  inkMarkings: Object.freeze([
+    Object.freeze({
+      id: "secret-rune-I",
+      type: "rune",
+      position: Object.freeze({ x: 308, y: 318 }),
+      text: "III",
+      rotation: -0.08,
+      opacity: 0.88,
+      fadeRate: 0.012,
+    }),
+    Object.freeze({
+      id: "secret-vault-note",
+      type: "note",
+      position: Object.freeze({ x: 832, y: 332 }),
+      text: "SECRET",
+      rotation: 0.12,
+      opacity: 0.82,
+      fadeRate: 0.018,
+    }),
+  ]),
+  inkZones: Object.freeze([
+    Object.freeze({
+      id: "ink-zone-cipher",
+      position: Object.freeze({ x: 382, y: 354 }),
+      radius: 21,
+      segmentId: "cipher-ledge",
+      opacity: 0.76,
+      fadeRate: 0.022,
+    }),
+    Object.freeze({
+      id: "ink-zone-vault",
+      position: Object.freeze({ x: 862, y: 220 }),
+      radius: 24,
+      segmentId: "descending-vault",
+      opacity: 0.84,
+      fadeRate: 0.016,
+    }),
+  ]),
+  obstacles: Object.freeze([
+    Object.freeze({
+      id: "secret-fallen-fragments",
+      type: "fallen-parchment",
+      label: "Fallen manuscript fragments",
+      position: Object.freeze({ x: 291, y: 330 }),
+      dimensions: Object.freeze({ width: 26, height: 17 }),
+      segmentId: "hidden-ascent",
+      warningRadius: 58,
+      solid: false,
+    }),
+    Object.freeze({
+      id: "secret-narrow-stone",
+      type: "stone-block",
+      label: "Narrow stone passage",
+      position: Object.freeze({ x: 520, y: 220 }),
+      dimensions: Object.freeze({ width: 18, height: 24 }),
+      segmentId: "sealed-narrow",
+      warningRadius: 60,
+      solid: true,
+    }),
+    Object.freeze({
+      id: "secret-broken-seal",
+      type: "broken-seal",
+      label: "Broken archive seal",
+      position: Object.freeze({ x: 714, y: 290 }),
+      dimensions: Object.freeze({ width: 22, height: 22 }),
+      segmentId: "archive-shelf",
+      warningRadius: 58,
+      solid: true,
+    }),
+    Object.freeze({
+      id: "secret-decorative-barrier",
+      type: "wooden-barrier",
+      label: "Decorative vault barrier",
+      position: Object.freeze({ x: 884, y: 130 }),
+      dimensions: Object.freeze({ width: 30, height: 10 }),
+      segmentId: "final-chamber",
+      warningRadius: 62,
       solid: true,
     }),
   ]),
@@ -602,7 +853,25 @@ const LEVEL_TWO_CONFIG = Object.freeze({
   finalSegmentId: "final-turn",
 });
 
-const PLAYABLE_LEVEL_CONFIGS = Object.freeze([LEVEL_ONE_CONFIG, LEVEL_TWO_CONFIG]);
+const LEVEL_THREE_CONFIG = Object.freeze({
+  number: "03",
+  title: "Weight of Secrets",
+  difficulty: "Advanced",
+  description: "Every weight carries a secret. Discover the right balance to unlock the path through the forgotten manuscript.",
+  routeDefinitions: LEVEL_THREE_ROUTE_DEFINITIONS,
+  loadDefinitions: LEVEL_THREE_LOAD_DEFINITIONS,
+  environmentDefinitions: LEVEL_THREE_ENVIRONMENT_DEFINITIONS,
+  checkpointDefinitions: LEVEL_THREE_CHECKPOINT_DEFINITIONS,
+  requiredDeliveryCount: LEVEL_THREE_LOAD_DEFINITIONS.length,
+  maxCaravanLoads: LEVEL_THREE_LOAD_DEFINITIONS.length,
+  finalSegmentId: "final-chamber",
+});
+
+const PLAYABLE_LEVEL_CONFIGS = Object.freeze([
+  LEVEL_ONE_CONFIG,
+  LEVEL_TWO_CONFIG,
+  LEVEL_THREE_CONFIG,
+]);
 
 const LEVEL_ONE_TUTORIAL_STEPS = Object.freeze([
   Object.freeze({
@@ -659,6 +928,16 @@ const LEVEL_TWO_OBJECTIVE_DEFINITIONS = Object.freeze([
   Object.freeze({ id: "obstacles", label: "Pass each hazard-marked section safely" }),
   Object.freeze({ id: "deliveries", label: "Deliver all three loads" }),
   Object.freeze({ id: "destination", label: "Reach the final destination" }),
+]);
+
+const LEVEL_THREE_OBJECTIVE_DEFINITIONS = Object.freeze([
+  Object.freeze({ id: "route", label: "Complete the advanced route" }),
+  Object.freeze({ id: "distribution", label: "Strategically reposition the required loads" }),
+  Object.freeze({ id: "checkpoints", label: "Complete all three balance checkpoints" }),
+  Object.freeze({ id: "gravity", label: "Adapt to at least three gravity changes" }),
+  Object.freeze({ id: "obstacles", label: "Navigate the environmental hazards" }),
+  Object.freeze({ id: "deliveries", label: "Deliver all four loads" }),
+  Object.freeze({ id: "destination", label: "Reach the hidden chamber" }),
 ]);
 
 const INK_VISIBILITY_THRESHOLD = 0.04;
@@ -1749,6 +2028,16 @@ function createLevelOneProgress() {
   };
 }
 
+function createLevelThreeProgress() {
+  return {
+    repositionedLoadIds: new Set(),
+    balanceMaintained: false,
+    deliveredLoadIds: new Set(),
+    completedCheckpointIds: new Set(),
+    completionShown: false,
+  };
+}
+
 class GameState {
   constructor() {
     this.levelCount = GAME_CONFIG.levelCount;
@@ -1777,6 +2066,7 @@ class GameState {
     this.collisionState = createCollisionState();
     this.levelOneProgress = createLevelOneProgress();
     this.levelTwoProgress = createLevelOneProgress();
+    this.levelThreeProgress = createLevelThreeProgress();
     this.maxCaravanLoads = LEVEL_ONE_CONFIG.maxCaravanLoads;
     this.selectedLoadId = null;
     this.objectPositions = {
@@ -1812,6 +2102,7 @@ class GameState {
     this.collisionState = createCollisionState();
     this.levelOneProgress = createLevelOneProgress();
     this.levelTwoProgress = createLevelOneProgress();
+    this.levelThreeProgress = createLevelThreeProgress();
     if (levelIndex === 1) this.levelTwoProgress.tutorialComplete = true;
     this.maxCaravanLoads = config.maxCaravanLoads;
     this.selectedLoadId = null;
@@ -2128,6 +2419,33 @@ class FolioRenderer {
         ctx.strokeStyle = "rgba(56, 41, 31, 0.12)";
         ctx.lineWidth = 2;
         ctx.stroke();
+      }
+    }
+    if (this.environment.name === LEVEL_THREE_CONFIG.title) {
+      for (const checkpoint of LEVEL_THREE_CHECKPOINT_DEFINITIONS) {
+        const completed = route.completedSegmentIds.includes(checkpoint.segmentId);
+        ctx.save();
+        ctx.translate(checkpoint.position.x, checkpoint.position.y - 18);
+        ctx.strokeStyle = completed ? "#526247" : "#702f39";
+        ctx.fillStyle = completed ? "rgba(82,98,71,0.16)" : "rgba(112,47,57,0.14)";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        for (let index = 0; index < 8; index += 1) {
+          const angle = -Math.PI / 2 + index * Math.PI / 4;
+          const radius = index % 2 === 0 ? 12 : 9;
+          const x = Math.cos(angle) * radius;
+          const y = Math.sin(angle) * radius;
+          if (index === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = completed ? "#526247" : "#702f39";
+        ctx.font = '700 9px "Crimson Pro", Georgia, serif';
+        ctx.textAlign = "center";
+        ctx.fillText(completed ? "✓" : "III", 0, 3);
+        ctx.restore();
       }
     }
     ctx.setLineDash([]);
@@ -2566,7 +2884,25 @@ class FolioRenderer {
         ctx.strokeRect(left, top, width, height);
         ctx.shadowColor = "transparent";
 
-        if (load.type === "crate") {
+        if (load.type === "ornament") {
+          ctx.fillStyle = "#b79a62";
+          ctx.strokeStyle = "#702f39";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, top);
+          ctx.lineTo(width * 0.42, top * 0.18);
+          ctx.lineTo(width * 0.42, -top * 0.18);
+          ctx.lineTo(0, -top);
+          ctx.lineTo(-width * 0.42, -top * 0.18);
+          ctx.lineTo(-width * 0.42, top * 0.18);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#702f39";
+          ctx.beginPath();
+          ctx.arc(0, 0, 4, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (load.type === "crate") {
           ctx.strokeStyle = "rgba(239, 216, 171, 0.58)";
           ctx.lineWidth = 1.2;
           ctx.strokeRect(left + 4, top + 4, width - 8, height - 8);
@@ -3323,20 +3659,32 @@ class Game {
     try {
       const saved = window.localStorage.getItem("gravity-of-ink-progress");
       if (!saved) {
-        return { level1Completed: false, level2Completed: false, unlockedLevels: 1 };
+        return {
+          level1Completed: false,
+          level2Completed: false,
+          level3Completed: false,
+          unlockedLevels: 1,
+        };
       }
 
       const parsed = JSON.parse(saved);
       const level1Completed = parsed.level1Completed === true;
       const level2Completed = level1Completed && parsed.level2Completed === true;
+      const level3Completed = level2Completed && parsed.level3Completed === true;
       return {
         level1Completed,
         level2Completed,
-        unlockedLevels: level2Completed ? 3 : level1Completed ? 2 : 1,
+        level3Completed,
+        unlockedLevels: level3Completed ? 4 : level2Completed ? 3 : level1Completed ? 2 : 1,
       };
     } catch (error) {
       console.error("Could not load saved level progress.", error);
-      return { level1Completed: false, level2Completed: false, unlockedLevels: 1 };
+      return {
+        level1Completed: false,
+        level2Completed: false,
+        level3Completed: false,
+        unlockedLevels: 1,
+      };
     }
   }
 
@@ -3367,6 +3715,10 @@ class Game {
           ? "Completed · replay any time"
           : unlocked ? "Unlocked · ready to play" : "Complete Level 1 to unlock";
       } else if (levelIndex === 2 && status) {
+        status.textContent = this.progress.level3Completed
+          ? "Completed · replay any time"
+          : unlocked ? "Unlocked · ready to play" : "Complete Level 2 to unlock";
+      } else if (levelIndex === 3 && status) {
         status.textContent = unlocked ? "Unlocked · future folio" : "Sealed";
       }
       const name = card.querySelector(".level-name")?.textContent ?? `Level ${levelIndex + 1}`;
@@ -3411,6 +3763,7 @@ class Game {
     if (description) description.textContent = config.description;
     if (illustration) {
       illustration.classList.toggle("level-two-illustration", levelIndex === 1);
+      illustration.classList.toggle("level-three-illustration", levelIndex === 2);
     }
     if (startButton) startButton.disabled = levelIndex >= this.state.unlockedLevels;
     this.showScreen("level-intro");
@@ -3421,20 +3774,44 @@ class Game {
   }
 
   getCurrentLevelProgress() {
-    return this.state.levelIndex === 1
-      ? this.state.levelTwoProgress
-      : this.state.levelOneProgress;
+    if (this.state.levelIndex === 2) return this.state.levelThreeProgress;
+    if (this.state.levelIndex === 1) return this.state.levelTwoProgress;
+    return this.state.levelOneProgress;
   }
 
   getCurrentObjectiveDefinitions() {
-    return this.state.levelIndex === 1
-      ? LEVEL_TWO_OBJECTIVE_DEFINITIONS
-      : LEVEL_ONE_OBJECTIVE_DEFINITIONS;
+    if (this.state.levelIndex === 2) return LEVEL_THREE_OBJECTIVE_DEFINITIONS;
+    if (this.state.levelIndex === 1) return LEVEL_TWO_OBJECTIVE_DEFINITIONS;
+    return LEVEL_ONE_OBJECTIVE_DEFINITIONS;
   }
 
   getCurrentObjectiveStatus() {
     const progress = this.getCurrentLevelProgress();
     const route = this.state.route;
+    if (this.state.levelIndex === 2) {
+      const hazardSegments = new Set(
+        this.state.environmental.obstacles
+          .filter((obstacle) => obstacle.active)
+          .map((obstacle) => obstacle.segmentId)
+      );
+      const checkpointCount = progress.completedCheckpointIds.size;
+      const requiredLoads = this.getCurrentLevelConfig().loadDefinitions;
+      return {
+        route: route.completedSegmentIds.length === route.segments.length,
+        distribution: requiredLoads.every((load) =>
+          progress.repositionedLoadIds.has(load.id)
+        ),
+        checkpoints: checkpointCount
+          >= this.getCurrentLevelConfig().checkpointDefinitions.length,
+        gravity: this.state.gravityRotationCount >= 3,
+        obstacles: [...hazardSegments].every((id) =>
+          route.completedSegmentIds.includes(id)
+        ),
+        deliveries: progress.deliveredLoadIds.size
+          >= this.getCurrentLevelConfig().requiredDeliveryCount,
+        destination: route.completed,
+      };
+    }
     if (this.state.levelIndex === 1) {
       const hazardSegments = new Set(
         this.state.environmental.obstacles
@@ -3564,6 +3941,7 @@ class Game {
     progress.completionShown = true;
     if (this.state.levelIndex === 0) this.progress.level1Completed = true;
     if (this.state.levelIndex === 1) this.progress.level2Completed = true;
+    if (this.state.levelIndex === 2) this.progress.level3Completed = true;
     this.progress.unlockedLevels = Math.max(
       this.progress.unlockedLevels,
       this.state.levelIndex + 2
@@ -3587,17 +3965,23 @@ class Game {
     if (lede) {
       lede.textContent = this.state.levelIndex === 0
         ? "You found your footing and carried the manuscript's weights safely home."
-        : "You mastered the crooked trail and carried its varied cargo safely home.";
+        : this.state.levelIndex === 1
+          ? "You mastered the crooked trail and carried its varied cargo safely home."
+          : "You read the hidden measure and unlocked the secrets of the forgotten chamber.";
     }
     const summary = this.app.querySelector("#completion-summary");
     if (summary) {
       const deliveries = progress.deliveredLoadIds.size;
       const deliveredText = this.state.levelIndex === 0
         ? `${deliveries} parchment bundles delivered`
-        : `${deliveries} varied loads delivered`;
+        : this.state.levelIndex === 1
+          ? `${deliveries} varied loads delivered`
+          : `${deliveries} secret weights delivered`;
       const nextFolio = this.state.levelIndex === 0
         ? "The Crooked Path is now unlocked."
-        : "The next folio is now unlocked.";
+        : this.state.levelIndex === 1
+          ? "Weight of Secrets is now unlocked."
+          : "The next folio is now unlocked.";
       summary.textContent = `${deliveredText} · ${this.state.route.completedSegmentIds.length} of ${this.state.route.segments.length} pathway sections completed. ${nextFolio}`;
     }
     this.showScreen("level-complete");
@@ -4522,7 +4906,13 @@ class Game {
         glyph.className = "load-glyph";
         glyph.dataset.type = load.type;
         glyph.setAttribute("aria-hidden", "true");
-        glyph.textContent = load.type === "bundle" ? "❧" : load.type === "folio" ? "✣" : "▧";
+        glyph.textContent = load.type === "bundle"
+          ? "❧"
+          : load.type === "folio"
+            ? "✣"
+            : load.type === "ornament"
+              ? "◆"
+              : "▧";
         const copy = document.createElement("span");
         copy.className = "load-card-copy";
         const name = document.createElement("strong");
@@ -4634,6 +5024,12 @@ class Game {
       const aboardCount = this.state.loads.filter((load) => load.status === "aboard").length;
       if (this.state.levelIndex === 0 && !progress.tutorialComplete) {
         route.message = "Complete or skip the tutorial before crossing the middle traverse.";
+      } else if (this.state.levelIndex === 2
+        && progress.repositionedLoadIds.size < LEVEL_THREE_CONFIG.loadDefinitions.length) {
+        route.message = "Reposition all four weighted secrets before crossing a balance checkpoint.";
+      } else if (this.state.levelIndex === 2
+        && aboardCount < LEVEL_THREE_CONFIG.requiredDeliveryCount) {
+        route.message = "Load all four secrets onto the caravan before crossing a balance checkpoint.";
       } else if (progress.repositionedLoadIds.size === 0) {
         route.message = "Reposition cargo before crossing this balance challenge.";
       } else if (aboardCount === 0) {
@@ -4656,17 +5052,26 @@ class Game {
       const missingTutorial = this.state.levelIndex === 0 && !progress.tutorialComplete;
       const repositionedRequiredLoads = this.state.levelIndex === 1
         ? levelConfig.loadDefinitions.every((load) => progress.repositionedLoadIds.has(load.id))
+        : this.state.levelIndex === 2
+          ? levelConfig.loadDefinitions.every((load) => progress.repositionedLoadIds.has(load.id))
         : progress.repositionedLoadIds.size > 0;
+      const checkpointsComplete = this.state.levelIndex !== 2
+        || progress.completedCheckpointIds.size
+          >= levelConfig.checkpointDefinitions.length;
       if (
         missingTutorial
         || !repositionedRequiredLoads
         || !progress.balanceMaintained
         || this.state.balancePhysics.stability !== "STABLE"
         || aboardCount < levelConfig.requiredDeliveryCount
+        || !checkpointsComplete
+        || (this.state.levelIndex === 2 && this.state.gravityRotationCount < 3)
       ) {
         route.message = this.state.levelIndex === 1
           ? "Before the final turn, reposition every load, steady the caravan, and board all three cargo pieces."
-          : "Before the final ledge, finish the tutorial, steady the loaded caravan, and load both bundles.";
+          : this.state.levelIndex === 2
+            ? "Before the final chamber, complete all three seals, reposition and load all four weights, and experience three gravity shifts."
+            : "Before the final ledge, finish the tutorial, steady the loaded caravan, and load both bundles.";
         this.updateRouteHUD();
         this.showGameFeedback(route.message, 2800, 1);
         return;
@@ -4757,6 +5162,27 @@ class Game {
       if (!route.completedSegmentIds.includes(segment.id)) {
         route.completedSegmentIds.push(segment.id);
       }
+      if (this.state.levelIndex === 2) {
+        const checkpoint = this.getCurrentLevelConfig().checkpointDefinitions
+          .find((candidate) => candidate.segmentId === segment.id);
+        const progress = this.getCurrentLevelProgress();
+        if (
+          checkpoint
+          && progress.balanceMaintained
+          && this.state.loads.filter((load) => load.status === "aboard").length
+            >= this.getCurrentLevelConfig().requiredDeliveryCount
+        ) {
+          const newlyCompleted = !progress.completedCheckpointIds.has(checkpoint.id);
+          progress.completedCheckpointIds.add(checkpoint.id);
+          if (newlyCompleted) {
+            this.showGameFeedback(
+              `Checkpoint reached · ${checkpoint.label} seal secured.`,
+              2800,
+              2
+            );
+          }
+        }
+      }
       route.activeSegmentId = null;
       route.isMoving = false;
       route.segmentProgress = 0;
@@ -4838,6 +5264,7 @@ class Game {
     const progressMarker = this.app.querySelector("#route-progress-marker");
     const progressPercent = this.app.querySelector("#route-progress-percent");
     const progressCopy = this.app.querySelector("#route-progress-copy");
+    const checkpointProgress = this.app.querySelector("#checkpoint-progress");
     if (
       !currentElement
       || !typeElement
@@ -4869,6 +5296,17 @@ class Game {
         ? `${activeSegment.type} · ${activeSegment.angle > 0 ? "+" : ""}${Math.round(activeSegment.angle)}°`
         : "Awaiting the next passage";
     statusElement.textContent = route.message;
+    if (checkpointProgress) {
+      if (this.state.levelIndex === 2) {
+        const progress = this.getCurrentLevelProgress();
+        const total = this.getCurrentLevelConfig().checkpointDefinitions.length;
+        const count = progress.completedCheckpointIds.size;
+        checkpointProgress.hidden = false;
+        checkpointProgress.textContent = `Checkpoints · ${count} / ${total} seals secured`;
+      } else {
+        checkpointProgress.hidden = true;
+      }
+    }
 
     const connected = getAvailableRouteSegments(route);
     const available = connected.filter(
@@ -5559,7 +5997,9 @@ class Game {
     this.app.querySelector("#gameplay-message").textContent =
       levelIndex === 0
         ? "Every journey begins with balance. Follow the short tutorial, then guide both parchment bundles along the marked trail."
-        : "Balance three different loads, mind the marked hazards, and follow each sharp turn to the summit.";
+        : levelIndex === 1
+          ? "Balance three different loads, mind the marked hazards, and follow each sharp turn to the summit."
+          : "Distribute four different weights, secure every manuscript seal, and adapt to changing gravity.";
     this.updateInclinometerReading();
     this.updatePlumbBobHUD();
     this.updateGravityHUD();
