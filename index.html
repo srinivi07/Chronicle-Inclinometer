@@ -25,7 +25,7 @@
           <span class="wordmark-mark" aria-hidden="true">✦</span>
           <span>The Gravity of Ink</span>
         </button>
-        <p class="edition">A study in balance <span aria-hidden="true">·</span> Folio I</p>
+        <p class="edition">A study in balance <span aria-hidden="true">·</span> <span id="masthead-folio">Folio I</span></p>
       </header>
 
       <div class="screen-stage">
@@ -101,7 +101,8 @@
               <span class="level-seal" aria-hidden="true"><span>Ⅱ</span></span>
               <span class="level-number">Folio II</span>
               <span class="level-name">The Crooked Path</span>
-              <span class="level-status"><span aria-hidden="true">⌑</span> Sealed</span>
+              <span class="level-status">Complete Level 1 to unlock</span>
+              <span class="level-enter" aria-hidden="true">Read this chapter →</span>
             </button>
             <button class="level-card level-locked" type="button" data-level="2" disabled aria-label="Level 3, Weight of Secrets, locked">
               <span class="level-seal" aria-hidden="true"><span>Ⅲ</span></span>
@@ -135,7 +136,7 @@
             <span class="intro-plumb">♢</span>
           </div>
           <div class="screen-heading level-intro-heading">
-            <p class="eyebrow">LEVEL 01 <span aria-hidden="true">·</span> <span id="level-intro-difficulty">Beginner</span></p>
+            <p class="eyebrow"><span id="level-intro-number">LEVEL 01</span> <span aria-hidden="true">·</span> <span id="level-intro-difficulty">Beginner</span></p>
             <h1 id="level-intro-title">The First Balance</h1>
             <p class="screen-lede" id="level-intro-description">Every journey begins with balance. Guide the ancient weights safely across the manuscript path.</p>
           </div>
@@ -214,9 +215,9 @@
         <section class="screen content-screen level-complete-screen" id="screen-level-complete" data-screen-panel="level-complete" aria-labelledby="level-complete-title" hidden>
           <div class="completion-seal" aria-hidden="true">✦</div>
           <p class="eyebrow">A new folio is inscribed</p>
-          <h1 id="level-complete-title">LEVEL 1 COMPLETED</h1>
-          <h2>The First Balance</h2>
-          <p class="screen-lede">You found your footing and carried the manuscript's weights safely home.</p>
+          <h1 id="level-complete-title">LEVEL 01 COMPLETED</h1>
+          <h2 id="completion-level-name">The First Balance</h2>
+          <p class="screen-lede" id="completion-lede">You found your footing and carried the manuscript's weights safely home.</p>
           <ul class="completion-objectives" id="completion-objectives"></ul>
           <p class="completion-summary" id="completion-summary"></p>
           <div class="completion-actions">
@@ -420,7 +421,7 @@
                 Your browser does not support the HTML canvas. Please use a modern browser.
               </canvas>
               <div class="canvas-caption" aria-hidden="true">
-                <span>THE FIRST BALANCE</span>
+                <span id="canvas-level-title">THE FIRST BALANCE</span>
                 <span id="canvas-level-number">NO. 01</span>
               </div>
               <div class="pause-overlay" id="pause-overlay" hidden aria-hidden="true">

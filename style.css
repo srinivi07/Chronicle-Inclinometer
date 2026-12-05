@@ -599,6 +599,36 @@ h1 {
   animation: intro-arrive 650ms ease-out both;
 }
 
+.level-two-illustration {
+  background:
+    radial-gradient(ellipse at 70% 22%, rgb(255 249 221 / 95%) 0 7%, transparent 7.5%),
+    linear-gradient(180deg, #eee4cf, #e2d2b2);
+}
+
+.level-two-illustration .intro-mountain-back {
+  right: 2px;
+  border-bottom-color: #9c896d;
+}
+
+.level-two-illustration .intro-mountain-front {
+  left: -42px;
+  border-bottom-color: #846e52;
+}
+
+.level-two-illustration .intro-path {
+  right: 8%;
+  left: 10%;
+  height: 45px;
+  border: 0;
+  border-top: 3px solid var(--gold);
+  border-radius: 0 45% 0 35%;
+  transform: rotate(-15deg);
+}
+
+.level-two-illustration .intro-plumb {
+  left: 59%;
+}
+
 @keyframes intro-arrive {
   from { opacity: 0; transform: translateY(-12px); }
   to { opacity: 1; transform: translateY(0); }

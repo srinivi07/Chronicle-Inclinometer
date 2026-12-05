@@ -133,6 +133,102 @@ const LEVEL_ONE_ROUTE_DEFINITIONS = Object.freeze([
   },
 ]);
 
+const LEVEL_TWO_ROUTE_DEFINITIONS = Object.freeze([
+  {
+    id: "crooked-approach",
+    label: "Crooked approach",
+    type: "level",
+    start: { x: 138, y: 420 },
+    halfWidth: 34,
+    geometry: [{ type: "line", end: { x: 255, y: 420 } }],
+  },
+  {
+    id: "broken-ascent",
+    label: "Broken ascent",
+    type: "uphill",
+    start: { x: 255, y: 420 },
+    halfWidth: 30,
+    geometry: [{
+      type: "cubic",
+      control1: { x: 306, y: 420 },
+      control2: { x: 292, y: 365 },
+      end: { x: 346, y: 365 },
+    }],
+  },
+  {
+    id: "narrow-west-ledge",
+    label: "Narrow west ledge",
+    type: "level",
+    start: { x: 346, y: 365 },
+    halfWidth: 27,
+    balanceRequired: true,
+    geometry: [{ type: "line", end: { x: 454, y: 365 } }],
+  },
+  {
+    id: "crooked-switchback",
+    label: "Crooked switchback",
+    type: "uphill",
+    start: { x: 454, y: 365 },
+    halfWidth: 29,
+    balanceRequired: true,
+    geometry: [{
+      type: "cubic",
+      control1: { x: 494, y: 365 },
+      control2: { x: 479, y: 311 },
+      end: { x: 529, y: 311 },
+    }],
+  },
+  {
+    id: "sealed-needle-pass",
+    label: "Sealed needle pass",
+    type: "level",
+    start: { x: 529, y: 311 },
+    halfWidth: 27,
+    balanceRequired: true,
+    geometry: [{ type: "line", end: { x: 625, y: 311 } }],
+  },
+  {
+    id: "upper-crook",
+    label: "Upper crook",
+    type: "uphill",
+    start: { x: 625, y: 311 },
+    halfWidth: 28,
+    balanceRequired: true,
+    geometry: [{
+      type: "cubic",
+      control1: { x: 674, y: 311 },
+      control2: { x: 650, y: 245 },
+      end: { x: 704, y: 245 },
+    }],
+  },
+  {
+    id: "tilted-shelf",
+    label: "Tilted shelf",
+    type: "downhill",
+    start: { x: 704, y: 245 },
+    halfWidth: 31,
+    geometry: [{
+      type: "cubic",
+      control1: { x: 744, y: 245 },
+      control2: { x: 728, y: 282 },
+      end: { x: 778, y: 282 },
+    }],
+  },
+  {
+    id: "final-turn",
+    label: "Final turn",
+    type: "uphill",
+    start: { x: 778, y: 282 },
+    halfWidth: 32,
+    geometry: [{
+      type: "cubic",
+      control1: { x: 815, y: 282 },
+      control2: { x: 800, y: 170 },
+      end: { x: 847, y: 153 },
+    }],
+  },
+]);
+
 const PATH_HIT_RADIUS = 42;
 const PATHWAY_HALF_WIDTH = 37;
 const PATH_CURVE_SAMPLES = 16;
@@ -226,6 +322,116 @@ const LEVEL_ONE_LOAD_DEFINITIONS = Object.freeze([
     position: { x: 184, y: 454 },
   },
 ]);
+
+const LEVEL_TWO_LOAD_DEFINITIONS = Object.freeze([
+  {
+    id: "crooked-parchment-bundle",
+    label: "Parchment bundle",
+    type: "bundle",
+    weight: 0.6,
+    dimensions: { width: 32, height: 24 },
+    position: { x: 139, y: 462 },
+  },
+  {
+    id: "crooked-waycrate",
+    label: "Wayfarer's crate",
+    type: "crate",
+    weight: 1.45,
+    dimensions: { width: 36, height: 30 },
+    position: { x: 184, y: 462 },
+  },
+  {
+    id: "crooked-sealed-case",
+    label: "Sealed manuscript case",
+    type: "folio",
+    weight: 2.35,
+    dimensions: { width: 40, height: 28 },
+    position: { x: 231, y: 462 },
+  },
+]);
+
+const LEVEL_TWO_ENVIRONMENT_DEFINITIONS = Object.freeze({
+  inkMarkings: Object.freeze([
+    Object.freeze({
+      id: "crooked-path-rune",
+      type: "rune",
+      position: Object.freeze({ x: 372, y: 321 }),
+      text: "II",
+      rotation: -0.15,
+      opacity: 0.86,
+      fadeRate: 0.014,
+    }),
+    Object.freeze({
+      id: "crooked-path-note",
+      type: "note",
+      position: Object.freeze({ x: 743, y: 198 }),
+      text: "CAVE",
+      rotation: 0.1,
+      opacity: 0.82,
+      fadeRate: 0.022,
+    }),
+  ]),
+  inkZones: Object.freeze([
+    Object.freeze({
+      id: "ink-zone-crooked-switchback",
+      position: Object.freeze({ x: 493, y: 336 }),
+      radius: 22,
+      segmentId: "crooked-switchback",
+      opacity: 0.78,
+      fadeRate: 0.024,
+    }),
+    Object.freeze({
+      id: "ink-zone-tilted-shelf",
+      position: Object.freeze({ x: 751, y: 265 }),
+      radius: 24,
+      segmentId: "tilted-shelf",
+      opacity: 0.82,
+      fadeRate: 0.019,
+    }),
+  ]),
+  obstacles: Object.freeze([
+    Object.freeze({
+      id: "level-two-fallen-fragment",
+      type: "fallen-parchment",
+      label: "Fallen parchment fragment",
+      position: Object.freeze({ x: 313, y: 319 }),
+      dimensions: Object.freeze({ width: 25, height: 17 }),
+      segmentId: "broken-ascent",
+      warningRadius: 62,
+      solid: true,
+    }),
+    Object.freeze({
+      id: "level-two-stone-block",
+      type: "stone-block",
+      label: "Narrow passage stone",
+      position: Object.freeze({ x: 574, y: 356 }),
+      dimensions: Object.freeze({ width: 20, height: 20 }),
+      segmentId: "sealed-needle-pass",
+      warningRadius: 58,
+      solid: true,
+    }),
+    Object.freeze({
+      id: "level-two-broken-seal",
+      type: "broken-seal",
+      label: "Broken manuscript seal",
+      position: Object.freeze({ x: 674, y: 196 }),
+      dimensions: Object.freeze({ width: 20, height: 20 }),
+      segmentId: "upper-crook",
+      warningRadius: 60,
+      solid: true,
+    }),
+    Object.freeze({
+      id: "level-two-fallen-barrier",
+      type: "wooden-barrier",
+      label: "Fallen path barrier",
+      position: Object.freeze({ x: 829, y: 302 }),
+      dimensions: Object.freeze({ width: 28, height: 9 }),
+      segmentId: "final-turn",
+      warningRadius: 60,
+      solid: true,
+    }),
+  ]),
+});
 
 const INK_MARKING_DEFINITIONS = Object.freeze([
   {
@@ -380,7 +586,23 @@ const LEVEL_ONE_CONFIG = Object.freeze({
   environmentDefinitions: LEVEL_ONE_ENVIRONMENT_DEFINITIONS,
   requiredDeliveryCount: LEVEL_ONE_LOAD_DEFINITIONS.length,
   finalSegmentId: "final-ledge",
+  maxCaravanLoads: MAX_CARAVAN_LOADS,
 });
+
+const LEVEL_TWO_CONFIG = Object.freeze({
+  number: "02",
+  title: "The Crooked Path",
+  difficulty: "Intermediate",
+  description: "Beyond the first balance lies a crooked trail. Every turn tests your patience, precision and control.",
+  routeDefinitions: LEVEL_TWO_ROUTE_DEFINITIONS,
+  loadDefinitions: LEVEL_TWO_LOAD_DEFINITIONS,
+  environmentDefinitions: LEVEL_TWO_ENVIRONMENT_DEFINITIONS,
+  requiredDeliveryCount: LEVEL_TWO_LOAD_DEFINITIONS.length,
+  maxCaravanLoads: LEVEL_TWO_LOAD_DEFINITIONS.length,
+  finalSegmentId: "final-turn",
+});
+
+const PLAYABLE_LEVEL_CONFIGS = Object.freeze([LEVEL_ONE_CONFIG, LEVEL_TWO_CONFIG]);
 
 const LEVEL_ONE_TUTORIAL_STEPS = Object.freeze([
   Object.freeze({
@@ -427,6 +649,16 @@ const LEVEL_ONE_OBJECTIVE_DEFINITIONS = Object.freeze([
   Object.freeze({ id: "route", label: "Navigate the switchback" }),
   Object.freeze({ id: "destination", label: "Reach the destination" }),
   Object.freeze({ id: "deliveries", label: "Deliver both bundles" }),
+]);
+
+const LEVEL_TWO_OBJECTIVE_DEFINITIONS = Object.freeze([
+  Object.freeze({ id: "route", label: "Navigate the complete crooked pathway" }),
+  Object.freeze({ id: "reposition", label: "Reposition the required cargo" }),
+  Object.freeze({ id: "balance", label: "Balance the load on steep sections" }),
+  Object.freeze({ id: "gravity", label: "Adapt to two gravity changes" }),
+  Object.freeze({ id: "obstacles", label: "Pass each hazard-marked section safely" }),
+  Object.freeze({ id: "deliveries", label: "Deliver all three loads" }),
+  Object.freeze({ id: "destination", label: "Reach the final destination" }),
 ]);
 
 const INK_VISIBILITY_THRESHOLD = 0.04;
@@ -798,7 +1030,7 @@ function detectPathwayBoundaryCollision(object, position, segments) {
   const supportRadius = boundary.shape === "circle"
     ? boundary.radius
     : Math.hypot(boundary.width / 2, boundary.height / 2);
-  const clearance = PATHWAY_HALF_WIDTH - supportRadius;
+  const clearance = (segments[nearest.index]?.halfWidth ?? PATHWAY_HALF_WIDTH) - supportRadius;
   const penetration = nearest.distance - clearance;
   if (penetration <= 0) return null;
 
@@ -1070,6 +1302,7 @@ function createPathSegments(definitions = PATH_SEGMENT_DEFINITIONS) {
       angle,
       curved: definition.geometry.some((command) => command.type === "cubic"),
       balanceRequired: definition.balanceRequired === true,
+      halfWidth: definition.halfWidth ?? PATHWAY_HALF_WIDTH,
     };
   });
 
@@ -1137,6 +1370,7 @@ function getCaravanLoadPosition(route, load) {
 
   const start = route.startPoint;
   const stagingX = start.x - LOAD_CARAVAN_SPACING;
+  const laneOffset = LOAD_STAGING_LANE_OFFSET * Math.max(0, load.caravanOrder - 1);
   if (load.caravanOrder <= 1) {
     return {
       x: clampValue(start.x + distance, stagingX, start.x),
@@ -1144,7 +1378,7 @@ function getCaravanLoadPosition(route, load) {
     };
   }
   if (distance <= -LOAD_CARAVAN_SPACING) {
-    return { x: stagingX, y: start.y + LOAD_STAGING_LANE_OFFSET };
+    return { x: stagingX, y: start.y + laneOffset };
   }
   if (distance < -LOAD_CARAVAN_SPACING + LOAD_STAGING_TRANSITION_DISTANCE) {
     const progress = clampValue(
@@ -1154,7 +1388,7 @@ function getCaravanLoadPosition(route, load) {
     );
     return {
       x: start.x + distance,
-      y: start.y + LOAD_STAGING_LANE_OFFSET * (1 - progress),
+      y: start.y + laneOffset * (1 - progress),
     };
   }
   return { x: start.x + distance, y: start.y };
@@ -1542,6 +1776,8 @@ class GameState {
     this.environmental = createEnvironmentalState(LEVEL_ONE_CONFIG.environmentDefinitions);
     this.collisionState = createCollisionState();
     this.levelOneProgress = createLevelOneProgress();
+    this.levelTwoProgress = createLevelOneProgress();
+    this.maxCaravanLoads = LEVEL_ONE_CONFIG.maxCaravanLoads;
     this.selectedLoadId = null;
     this.objectPositions = {
       start: { x: 0.12, y: 0.74 },
@@ -1557,7 +1793,8 @@ class GameState {
   }  
 
   startLevel(levelIndex) {
-    if (levelIndex !== 0 || levelIndex >= this.unlockedLevels) {
+    const config = PLAYABLE_LEVEL_CONFIGS[levelIndex];
+    if (!config || levelIndex >= this.unlockedLevels) {
       return false;
     }
 
@@ -1566,14 +1803,17 @@ class GameState {
     this.levelIndex = levelIndex;
     this.gameRunning = true;
     this.gamePaused = false;
-    this.environment.pathSegments = createPathSegments(LEVEL_ONE_CONFIG.routeDefinitions);
-    this.environment.name = LEVEL_ONE_CONFIG.title;
+    this.environment.pathSegments = createPathSegments(config.routeDefinitions);
+    this.environment.name = config.title;
     this.route = createRouteState(this.environment.pathSegments);
     this.playerPosition = this.route.playerPosition;
-    this.loads = createLoadObjects(LEVEL_ONE_CONFIG.loadDefinitions);
-    this.environmental = createEnvironmentalState(LEVEL_ONE_CONFIG.environmentDefinitions);
+    this.loads = createLoadObjects(config.loadDefinitions);
+    this.environmental = createEnvironmentalState(config.environmentDefinitions);
     this.collisionState = createCollisionState();
     this.levelOneProgress = createLevelOneProgress();
+    this.levelTwoProgress = createLevelOneProgress();
+    if (levelIndex === 1) this.levelTwoProgress.tutorialComplete = true;
+    this.maxCaravanLoads = config.maxCaravanLoads;
     this.selectedLoadId = null;
     this.plumbBob = createPlumbBob(this.environment);
     this.plumbBob.active = true;
@@ -1772,55 +2012,46 @@ class FolioRenderer {
     ctx.restore();
   }
 
-  traceSwitchback(ctx) {
-    const segments = this.environment.pathSegments;
-    if (segments.length === 0) return;
-
-    ctx.beginPath();
-    ctx.moveTo(segments[0].points[0].x, segments[0].points[0].y);
-    for (const segment of segments) {
-      for (const point of segment.points.slice(1)) {
-        ctx.lineTo(point.x, point.y);
-      }
-    }
-  }
-
   drawSwitchbackPath(ctx) {
     ctx.save();
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
-    this.traceSwitchback(ctx);
-    ctx.shadowColor = "rgba(58, 42, 30, 0.26)";
-    ctx.shadowBlur = 10;
-    ctx.shadowOffsetY = 5;
-    ctx.strokeStyle = "#8b7557";
-    ctx.lineWidth = 88;
-    ctx.stroke();
-    ctx.shadowColor = "transparent";
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 0;
-    ctx.strokeStyle = "#a58b63";
-    ctx.lineWidth = 82;
-    ctx.stroke();
-
     const stone = ctx.createLinearGradient(0, 170, 0, 445);
     stone.addColorStop(0, "#ddceb0");
     stone.addColorStop(0.48, "#d3c09d");
     stone.addColorStop(1, "#c8b28d");
-    ctx.strokeStyle = stone;
-    ctx.lineWidth = 74;
-    ctx.stroke();
-    ctx.strokeStyle = "rgba(255, 247, 225, 0.72)";
-    ctx.lineWidth = 2;
-    ctx.setLineDash([]);
-    ctx.stroke();
-    ctx.strokeStyle = "rgba(105, 78, 51, 0.46)";
-    ctx.lineWidth = 1.25;
-    ctx.setLineDash([2, 9]);
-    ctx.stroke();
+    for (const segment of this.environment.pathSegments) {
+      ctx.beginPath();
+      ctx.moveTo(segment.points[0].x, segment.points[0].y);
+      for (const point of segment.points.slice(1)) ctx.lineTo(point.x, point.y);
+      ctx.shadowColor = "rgba(58, 42, 30, 0.26)";
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 5;
+      ctx.strokeStyle = "#8b7557";
+      ctx.lineWidth = segment.halfWidth * 2 + 14;
+      ctx.stroke();
+      ctx.shadowColor = "transparent";
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.strokeStyle = "#a58b63";
+      ctx.lineWidth = segment.halfWidth * 2 + 8;
+      ctx.stroke();
+      ctx.strokeStyle = stone;
+      ctx.lineWidth = segment.halfWidth * 2;
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(255, 247, 225, 0.72)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([]);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(105, 78, 51, 0.46)";
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([2, 9]);
+      ctx.stroke();
+    }
     ctx.setLineDash([]);
     ctx.restore();
 
+    if (this.environment.name !== LEVEL_ONE_CONFIG.title) return;
     const joints = [
       [190, 398, 190, 441], [238, 398, 238, 441], [284, 398, 284, 441],
       [294, 380, 330, 380], [294, 354, 330, 354], [385, 307, 385, 350],
@@ -2981,9 +3212,17 @@ class FolioRenderer {
     ctx.fillStyle = "#702f39";
     ctx.font = 'italic 13px "IM Fell English", Georgia, serif';
     ctx.textAlign = "left";
-    ctx.fillText("The first foothold", 72, 487);
+    ctx.fillText(
+      this.environment.name === LEVEL_ONE_CONFIG.title ? "The first foothold" : "The crooked ascent",
+      72,
+      487
+    );
     ctx.textAlign = "right";
-    ctx.fillText("A sure measure", 927, 487);
+    ctx.fillText(
+      this.environment.name === LEVEL_ONE_CONFIG.title ? "A sure measure" : "Keep a careful measure",
+      927,
+      487
+    );
     ctx.restore();
   }
 }
@@ -3032,6 +3271,7 @@ class Game {
     this.loadCardSignature = "";
     this.objectiveStatusSignature = "";
     this.tutorialStepIndex = 0;
+    this.pendingLevelIndex = 0;
     this.resizeObserver = new ResizeObserver(() => this.resize());
 
     this.app.addEventListener("click", (event) => this.handleClick(event));
@@ -3082,17 +3322,21 @@ class Game {
   loadProgress() {
     try {
       const saved = window.localStorage.getItem("gravity-of-ink-progress");
-      if (!saved) return { level1Completed: false, unlockedLevels: 1 };
+      if (!saved) {
+        return { level1Completed: false, level2Completed: false, unlockedLevels: 1 };
+      }
 
       const parsed = JSON.parse(saved);
       const level1Completed = parsed.level1Completed === true;
+      const level2Completed = level1Completed && parsed.level2Completed === true;
       return {
         level1Completed,
-        unlockedLevels: level1Completed ? 2 : 1,
+        level2Completed,
+        unlockedLevels: level2Completed ? 3 : level1Completed ? 2 : 1,
       };
     } catch (error) {
       console.error("Could not load saved level progress.", error);
-      return { level1Completed: false, unlockedLevels: 1 };
+      return { level1Completed: false, level2Completed: false, unlockedLevels: 1 };
     }
   }
 
@@ -3107,32 +3351,109 @@ class Game {
   }
 
   updateLevelCards() {
-    const levelOneCard = this.app.querySelector('[data-level="0"]');
-    const levelTwoCard = this.app.querySelector('[data-level="1"]');
-    const levelOneStatus = levelOneCard?.querySelector(".level-status");
-    const levelTwoStatus = levelTwoCard?.querySelector(".level-status");
-    if (levelOneStatus) {
-      levelOneStatus.textContent = this.progress.level1Completed ? "Completed · replay any time" : "Available to play";
-    }
-    if (levelTwoCard) {
-      const unlocked = this.state.unlockedLevels >= 2;
-      levelTwoCard.disabled = !unlocked;
-      levelTwoCard.classList.toggle("level-available", unlocked);
-      levelTwoCard.classList.toggle("level-locked", !unlocked);
-      levelTwoCard.setAttribute(
+    for (const card of this.app.querySelectorAll("[data-level]")) {
+      const levelIndex = Number(card.dataset.level);
+      const unlocked = levelIndex < this.state.unlockedLevels;
+      const status = card.querySelector(".level-status");
+      card.disabled = !unlocked;
+      card.classList.toggle("level-available", unlocked);
+      card.classList.toggle("level-locked", !unlocked);
+      if (levelIndex === 0 && status) {
+        status.textContent = this.progress.level1Completed
+          ? "Completed · replay any time"
+          : "Available to play";
+      } else if (levelIndex === 1 && status) {
+        status.textContent = this.progress.level2Completed
+          ? "Completed · replay any time"
+          : unlocked ? "Unlocked · ready to play" : "Complete Level 1 to unlock";
+      } else if (levelIndex === 2 && status) {
+        status.textContent = unlocked ? "Unlocked · future folio" : "Sealed";
+      }
+      const name = card.querySelector(".level-name")?.textContent ?? `Level ${levelIndex + 1}`;
+      card.setAttribute(
         "aria-label",
-        unlocked ? "Level 2, The Crooked Path, unlocked for a later folio"
-          : "Level 2, The Crooked Path, locked"
+        unlocked
+          ? `Level ${levelIndex + 1}, ${name}, unlocked`
+          : `Level ${levelIndex + 1}, ${name}, locked. Complete the previous level to unlock.`
       );
-    }
-    if (levelTwoStatus && this.state.unlockedLevels >= 2) {
-      levelTwoStatus.textContent = "Unlocked · gameplay in a later folio";
     }
   }
 
-  getLevelOneObjectiveStatus() {
-    const progress = this.state.levelOneProgress;
+  showLevelIntroduction(levelIndex) {
+    const config = PLAYABLE_LEVEL_CONFIGS[levelIndex];
+    if (levelIndex >= this.state.unlockedLevels) {
+      const message = this.app.querySelector("#level-selection-message");
+      if (message) {
+        message.textContent = `Complete Level ${levelIndex} to unlock this folio.`;
+      }
+      this.showScreen("levels");
+      return;
+    }
+    if (!config) {
+      const message = this.app.querySelector("#level-selection-message");
+      if (message) message.textContent = "This folio is unlocked, but its journey is not yet available.";
+      this.showScreen("levels");
+      return;
+    }
+
+    this.pendingLevelIndex = levelIndex;
+    const screen = this.app.querySelector("#screen-level-intro");
+    const number = this.app.querySelector("#level-intro-number");
+    const difficulty = this.app.querySelector("#level-intro-difficulty");
+    const title = this.app.querySelector("#level-intro-title");
+    const description = this.app.querySelector("#level-intro-description");
+    const illustration = this.app.querySelector(".level-intro-illustration");
+    const startButton = this.app.querySelector('[data-action="start-level"]');
+    if (screen) screen.dataset.level = String(levelIndex + 1);
+    if (number) number.textContent = `LEVEL ${config.number}`;
+    if (difficulty) difficulty.textContent = config.difficulty;
+    if (title) title.textContent = config.title;
+    if (description) description.textContent = config.description;
+    if (illustration) {
+      illustration.classList.toggle("level-two-illustration", levelIndex === 1);
+    }
+    if (startButton) startButton.disabled = levelIndex >= this.state.unlockedLevels;
+    this.showScreen("level-intro");
+  }
+
+  getCurrentLevelConfig() {
+    return PLAYABLE_LEVEL_CONFIGS[this.state.levelIndex] ?? LEVEL_ONE_CONFIG;
+  }
+
+  getCurrentLevelProgress() {
+    return this.state.levelIndex === 1
+      ? this.state.levelTwoProgress
+      : this.state.levelOneProgress;
+  }
+
+  getCurrentObjectiveDefinitions() {
+    return this.state.levelIndex === 1
+      ? LEVEL_TWO_OBJECTIVE_DEFINITIONS
+      : LEVEL_ONE_OBJECTIVE_DEFINITIONS;
+  }
+
+  getCurrentObjectiveStatus() {
+    const progress = this.getCurrentLevelProgress();
     const route = this.state.route;
+    if (this.state.levelIndex === 1) {
+      const hazardSegments = new Set(
+        this.state.environmental.obstacles
+          .filter((obstacle) => obstacle.active)
+          .map((obstacle) => obstacle.segmentId)
+      );
+      return {
+        route: route.completedSegmentIds.length === route.segments.length,
+        reposition: this.getCurrentLevelConfig().loadDefinitions
+          .every((load) => progress.repositionedLoadIds.has(load.id)),
+        balance: progress.balanceMaintained,
+        gravity: this.state.gravityRotationCount >= 2,
+        obstacles: [...hazardSegments].every((id) => route.completedSegmentIds.includes(id)),
+        deliveries: progress.deliveredLoadIds.size
+          >= this.getCurrentLevelConfig().requiredDeliveryCount,
+        destination: route.completed,
+      };
+    }
+
     return {
       tutorial: progress.tutorialComplete,
       reposition: progress.repositionedLoadIds.size > 0,
@@ -3148,15 +3469,16 @@ class Game {
     const progressElement = this.app.querySelector("#objectives-progress");
     if (!list || !progressElement) return;
 
-    const completed = this.getLevelOneObjectiveStatus();
+    const definitions = this.getCurrentObjectiveDefinitions();
+    const completed = this.getCurrentObjectiveStatus();
     const completedCount = Object.values(completed).filter(Boolean).length;
-    progressElement.textContent = `${completedCount} / ${LEVEL_ONE_OBJECTIVE_DEFINITIONS.length} complete`;
-    const signature = LEVEL_ONE_OBJECTIVE_DEFINITIONS
+    progressElement.textContent = `${completedCount} / ${definitions.length} complete`;
+    const signature = definitions
       .map((objective) => `${objective.id}:${completed[objective.id]}`)
       .join("|");
     if (signature === this.objectiveStatusSignature) return;
     this.objectiveStatusSignature = signature;
-    list.replaceChildren(...LEVEL_ONE_OBJECTIVE_DEFINITIONS.map((objective) => {
+    list.replaceChildren(...definitions.map((objective) => {
       const item = document.createElement("li");
       item.dataset.complete = String(completed[objective.id]);
       const mark = document.createElement("span");
@@ -3184,9 +3506,12 @@ class Game {
     });
     nextButton.disabled = this.state.gamePaused;
     if (skipButton) skipButton.disabled = this.state.gamePaused;
-    if (replayButton) replayButton.disabled = this.state.gamePaused;
+    if (replayButton) {
+      replayButton.disabled = this.state.gamePaused;
+      replayButton.hidden = this.state.levelIndex !== 0;
+    }
     const step = LEVEL_ONE_TUTORIAL_STEPS[this.tutorialStepIndex];
-    if (!step || this.state.levelOneProgress.tutorialComplete) {
+    if (this.state.levelIndex !== 0 || !step || this.state.levelOneProgress.tutorialComplete) {
       panel.hidden = true;
       this.updateObjectivesHUD();
       return;
@@ -3230,28 +3555,50 @@ class Game {
     this.updateObjectivesHUD();
   }
 
-  completeLevelOne() {
-    const progress = this.state.levelOneProgress;
+  completeCurrentLevel() {
+    const progress = this.getCurrentLevelProgress();
     if (progress.completionShown || !this.state.route.completed) return;
-    if (!Object.values(this.getLevelOneObjectiveStatus()).every(Boolean)) return;
+    const config = this.getCurrentLevelConfig();
+    const definitions = this.getCurrentObjectiveDefinitions();
+    if (!Object.values(this.getCurrentObjectiveStatus()).every(Boolean)) return;
     progress.completionShown = true;
-    this.progress.level1Completed = true;
-    this.progress.unlockedLevels = Math.max(this.progress.unlockedLevels, 2);
+    if (this.state.levelIndex === 0) this.progress.level1Completed = true;
+    if (this.state.levelIndex === 1) this.progress.level2Completed = true;
+    this.progress.unlockedLevels = Math.max(
+      this.progress.unlockedLevels,
+      this.state.levelIndex + 2
+    );
     this.state.unlockedLevels = this.progress.unlockedLevels;
     this.saveProgress();
     this.updateLevelCards();
     const list = this.app.querySelector("#completion-objectives");
     if (list) {
-      list.replaceChildren(...LEVEL_ONE_OBJECTIVE_DEFINITIONS.map((objective) => {
+      list.replaceChildren(...definitions.map((objective) => {
         const item = document.createElement("li");
         item.textContent = `✓ ${objective.label}`;
         return item;
       }));
     }
+    const title = this.app.querySelector("#level-complete-title");
+    const name = this.app.querySelector("#completion-level-name");
+    const lede = this.app.querySelector("#completion-lede");
+    if (title) title.textContent = `LEVEL ${config.number} COMPLETED`;
+    if (name) name.textContent = config.title;
+    if (lede) {
+      lede.textContent = this.state.levelIndex === 0
+        ? "You found your footing and carried the manuscript's weights safely home."
+        : "You mastered the crooked trail and carried its varied cargo safely home.";
+    }
     const summary = this.app.querySelector("#completion-summary");
     if (summary) {
       const deliveries = progress.deliveredLoadIds.size;
-      summary.textContent = `${deliveries} parchment bundles delivered · ${this.state.route.completedSegmentIds.length} of ${this.state.route.segments.length} pathway sections completed. The next folio is now unlocked.`;
+      const deliveredText = this.state.levelIndex === 0
+        ? `${deliveries} parchment bundles delivered`
+        : `${deliveries} varied loads delivered`;
+      const nextFolio = this.state.levelIndex === 0
+        ? "The Crooked Path is now unlocked."
+        : "The next folio is now unlocked.";
+      summary.textContent = `${deliveredText} · ${this.state.route.completedSegmentIds.length} of ${this.state.route.segments.length} pathway sections completed. ${nextFolio}`;
     }
     this.showScreen("level-complete");
   }
@@ -3365,9 +3712,9 @@ class Game {
     }
 
     if (control.dataset.action === "begin") {
-      this.showScreen("level-intro");
+      this.showLevelIntroduction(0);
     } else if (control.dataset.action === "start-level") {
-      this.startLevel(0);
+      this.startLevel(this.pendingLevelIndex);
     } else if (control.dataset.action === "level-intro-back") {
       this.showScreen("levels");
     } else if (control.dataset.action === "back") {
@@ -3393,17 +3740,12 @@ class Game {
     } else if (control.dataset.action === "continue-level" || control.dataset.action === "level-selection") {
       this.showScreen("levels");
     } else if (control.dataset.action === "replay-level") {
-      this.startLevel(0);
+      this.startLevel(this.state.levelIndex);
     } else if (control.dataset.setting) {
       this.toggleSetting(control.dataset.setting);
     } else if (control.dataset.level !== undefined) {
       const levelIndex = Number(control.dataset.level);
-      if (levelIndex === 0) {
-        this.showScreen("level-intro");
-      } else if (levelIndex === 1 && this.progress.level1Completed) {
-        const message = this.app.querySelector("#level-selection-message");
-        if (message) message.textContent = "The Crooked Path is unlocked and will open in a later folio.";
-      }
+      this.showLevelIntroduction(levelIndex);
     }
   }
 
@@ -3427,12 +3769,9 @@ class Game {
   registerPlayerAction(feedback = null) {
     this.state.actionCount += 1;
     if (feedback) this.showGameFeedback(feedback);
-    if (
-      this.state.gravityRotationCount === 0
-      && this.state.actionCount === this.state.actionsPerGravityTurn - 1
-    ) {
+    if (this.state.actionCount === this.state.actionsPerGravityTurn - 1) {
       this.showGameFeedback(
-        "Tutorial: Gravity shifts clockwise after your next action. Watch the arrow.",
+        "Gravity will shift clockwise after your next action. Prepare to adjust.",
         4500,
         1
       );
@@ -3964,8 +4303,8 @@ class Game {
         candidate.caravanOrder = index + 1;
       });
       const aboardCount = aboardLoads.length;
-      if (aboardCount >= MAX_CARAVAN_LOADS) {
-        this.updateLoadHUD(`The caravan holds ${MAX_CARAVAN_LOADS} loads. Deliver its cargo first.`);
+      if (aboardCount >= this.state.maxCaravanLoads) {
+        this.updateLoadHUD(`The caravan holds ${this.state.maxCaravanLoads} loads. Deliver its cargo first.`);
         return;
       }
 
@@ -4041,7 +4380,7 @@ class Game {
       }
       if (route.completed) {
         load.status = "delivered";
-        this.state.levelOneProgress.deliveredLoadIds.add(load.id);
+        this.getCurrentLevelProgress().deliveredLoadIds.add(load.id);
         load.active = false;
         load.requiresPath = false;
         load.isSelected = false;
@@ -4291,16 +4630,16 @@ class Game {
       return;
     }
     if (segment.balanceRequired) {
-      const progress = this.state.levelOneProgress;
+      const progress = this.getCurrentLevelProgress();
       const aboardCount = this.state.loads.filter((load) => load.status === "aboard").length;
-      if (!progress.tutorialComplete) {
+      if (this.state.levelIndex === 0 && !progress.tutorialComplete) {
         route.message = "Complete or skip the tutorial before crossing the middle traverse.";
       } else if (progress.repositionedLoadIds.size === 0) {
-        route.message = "Reposition a parchment bundle before crossing the middle traverse.";
+        route.message = "Reposition cargo before crossing this balance challenge.";
       } else if (aboardCount === 0) {
-        route.message = "Load a bundle onto the caravan before crossing the middle traverse.";
+        route.message = "Load cargo onto the caravan before crossing this balance challenge.";
       } else if (!progress.balanceMaintained || this.state.balancePhysics.stability !== "STABLE") {
-        route.message = "Stabilize the loaded caravan before crossing the middle traverse.";
+        route.message = "Stabilize the loaded caravan before crossing this balance challenge.";
       } else {
         route.message = "";
       }
@@ -4310,15 +4649,24 @@ class Game {
         return;
       }
     }
-    if (segment.id === LEVEL_ONE_CONFIG.finalSegmentId) {
+    const levelConfig = this.getCurrentLevelConfig();
+    if (segment.id === levelConfig.finalSegmentId) {
       const aboardCount = this.state.loads.filter((load) => load.status === "aboard").length;
+      const progress = this.getCurrentLevelProgress();
+      const missingTutorial = this.state.levelIndex === 0 && !progress.tutorialComplete;
+      const repositionedRequiredLoads = this.state.levelIndex === 1
+        ? levelConfig.loadDefinitions.every((load) => progress.repositionedLoadIds.has(load.id))
+        : progress.repositionedLoadIds.size > 0;
       if (
-        !this.state.levelOneProgress.tutorialComplete
-        || this.state.levelOneProgress.repositionedLoadIds.size === 0
-        || !this.state.levelOneProgress.balanceMaintained
-        || aboardCount < LEVEL_ONE_CONFIG.requiredDeliveryCount
+        missingTutorial
+        || !repositionedRequiredLoads
+        || !progress.balanceMaintained
+        || this.state.balancePhysics.stability !== "STABLE"
+        || aboardCount < levelConfig.requiredDeliveryCount
       ) {
-        route.message = "Before the final ledge, finish the tutorial, steady the loaded caravan, and load both bundles.";
+        route.message = this.state.levelIndex === 1
+          ? "Before the final turn, reposition every load, steady the caravan, and board all three cargo pieces."
+          : "Before the final ledge, finish the tutorial, steady the loaded caravan, and load both bundles.";
         this.updateRouteHUD();
         this.showGameFeedback(route.message, 2800, 1);
         return;
@@ -4454,7 +4802,7 @@ class Game {
         3
       );
       this.updateObjectivesHUD();
-      this.completeLevelOne();
+      this.completeCurrentLevel();
     } else {
       this.updateObjectivesHUD();
     }
@@ -4634,7 +4982,7 @@ class Game {
         && finalPosition
         && Math.hypot(finalPosition.x - startPosition.x, finalPosition.y - startPosition.y) > 1
       ) {
-        this.state.levelOneProgress.repositionedLoadIds.add(load.id);
+        this.getCurrentLevelProgress().repositionedLoadIds.add(load.id);
         this.registerPlayerAction("Load repositioned.");
         this.updateObjectivesHUD();
       }
@@ -4961,7 +5309,7 @@ class Game {
       && !this.state.plumbBob.isSettling
       && aboardLoads.every((load) => !load.isMoving && !load.isSettling);
     if (aboardLoads.length > 0 && objectsSettled && physics.stability === "STABLE") {
-      this.state.levelOneProgress.balanceMaintained = true;
+      this.getCurrentLevelProgress().balanceMaintained = true;
     }
     this.updateObjectivesHUD();
   }
@@ -5183,6 +5531,7 @@ class Game {
 
   startLevel(levelIndex) {
     if (!this.state.startLevel(levelIndex)) return;
+    const config = PLAYABLE_LEVEL_CONFIGS[levelIndex];
     if (this.collisionFeedbackTimer !== null) {
       window.clearTimeout(this.collisionFeedbackTimer);
       this.collisionFeedbackTimer = null;
@@ -5199,15 +5548,18 @@ class Game {
     this.gravityRotation.active = false;
     this.gravityRotation.pendingTurns = 0;
     this.gravityRotation.messageUntil = 0;
+    this.objectiveStatusSignature = "";
 
-    const levelNames = [LEVEL_ONE_CONFIG.title];
     const romanNumerals = ["I", "II", "III", "IV", "V"];
-    const levelNumber = String(levelIndex + 1).padStart(2, "0");
-    this.app.querySelector("#gameplay-title").textContent = levelNames[levelIndex];
+    this.app.querySelector("#gameplay-title").textContent = config.title;
     this.app.querySelector("#gameplay-folio").textContent = `LEVEL ${romanNumerals[levelIndex]}`;
-    this.app.querySelector("#canvas-level-number").textContent = `NO. ${levelNumber}`;
+    this.app.querySelector("#canvas-level-number").textContent = `NO. ${config.number}`;
+    this.app.querySelector("#canvas-level-title").textContent = config.title.toUpperCase();
+    this.app.querySelector("#masthead-folio").textContent = `Folio ${romanNumerals[levelIndex]}`;
     this.app.querySelector("#gameplay-message").textContent =
-      "Every journey begins with balance. Follow the short tutorial, then guide both parchment bundles along the marked trail.";
+      levelIndex === 0
+        ? "Every journey begins with balance. Follow the short tutorial, then guide both parchment bundles along the marked trail."
+        : "Balance three different loads, mind the marked hazards, and follow each sharp turn to the summit.";
     this.updateInclinometerReading();
     this.updatePlumbBobHUD();
     this.updateGravityHUD();
@@ -5218,7 +5570,7 @@ class Game {
     this.updateRouteHUD();
     this.updatePauseOverlay();
     this.showScreen("gameplay");
-    this.tutorialStepIndex = 0;
+    this.tutorialStepIndex = levelIndex === 0 ? 0 : LEVEL_ONE_TUTORIAL_STEPS.length;
     this.updateTutorialHUD();
     this.updateObjectivesHUD();
   }
